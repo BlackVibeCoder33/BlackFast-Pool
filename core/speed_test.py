@@ -97,9 +97,14 @@ async def speed_test_all(
 ) -> list[dict[str, Any]]:
     if not proxies:
         return []
-
     if isinstance(test_urls, str):
         test_urls = [test_urls]
+    # Перемешиваем очередь: серверы одного хостера не идут подряд.
+    # 49 нод одной подсети подряд = burst-лимит на их стороне, и все
+    # дают 0 KB на замере, хотя service-check прошли все 5 сервисов.
+    import random
+    proxies = list(proxies)
+    random.shuffle(proxies)
 
     logger.info(
         f"Speed-test: {len(proxies)} серверов, батчами по {concurrent}, "
@@ -128,7 +133,9 @@ async def speed_test_all(
             if r["error"] and not best_err:
                 best_err = r["error"]
             best_bytes = max(best_bytes, r["bytes"])
-            if best_mbps > 0 and attempt + 1 >= retest_count:
+            # Break сразу на успехе — не тратим время на второй URL,
+            # если первый уже дал положительный замер.
+            if best_mbps > 0:
                 break
 
         proxy["_speed_mbps"] = best_mbps

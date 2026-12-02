@@ -261,6 +261,28 @@ def _parse_hysteria2_uri(uri: str) -> dict[str, Any] | None:
         result["obfs-password"] = params["obfs-password"][0]
     return result
 
+def _try_decode_base64_subscription(text: str) -> str | None:
+    """Пробует распаковать подписку, целиком упакованную в base64.
+
+    Срабатывает ТОЛЬКО если в тексте нет '://' и он состоит из символов
+    base64 — обычные YAML и URI-списки не затрагиваются. Возвращает
+    декодированный текст лишь если внутри видны прокси-URI.
+    """
+    compact = "".join(text.split())
+    if len(compact) < 64:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9+/=_-]+", compact):
+        return None
+    padded = compact + "=" * (-len(compact) % 4)
+    for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+        try:
+            raw = decoder(padded)
+            decoded = raw.decode("utf-8")
+        except Exception:
+            continue
+        if re.search(r"(?:vmess|vless|trojan|ss|hy2|hysteria2)://", decoded):
+            return decoded
+    return None
 
 def _parse_subscription(text: str, source_name: str) -> list[dict[str, Any]]:
     stripped = text.lstrip()
@@ -273,6 +295,10 @@ def _parse_subscription(text: str, source_name: str) -> list[dict[str, Any]]:
         return _parse_yaml(text, source_name)
     if "://" in text:
         return _parse_uri_list(text, source_name)
+    decoded = _try_decode_base64_subscription(text)
+    if decoded is not None:
+        logger.info(f"   '{source_name}': подписка в base64, распаковываю")
+        return _parse_subscription(decoded, source_name)
     return _parse_yaml(text, source_name)
 
 

@@ -119,20 +119,15 @@ def build_subscription(
     cleaned = [_clean_proxy(p) for p in proxies]
     for p in cleaned:
         p["udp"] = True  # Принудительно включаем UDP для совместимости
-
     auto_name = f"{group_prefix} Auto"
     manual_name = f"{group_prefix} Manual"
-
     rules = list(BASE_RULES)
-    
     if block_us_ca:
         rules.extend([
             "GEOIP,US,REJECT",
             "GEOIP,CA,REJECT",
         ])
-        
     rules.append(f"MATCH,{manual_name}")
-
     config: dict[str, Any] = {
         "mode": "rule",
         "unified-delay": True,
@@ -153,7 +148,7 @@ def build_subscription(
                 "type": "fallback",
                 "include-all": True,
                 "exclude-type": "Direct|Reject|RejectDrop|Compatible|Pass|Dns",
-                "url": "https://cp.cloudflare.com/generate_204",
+                "url": "http://www.gstatic.com/generate_204",
                 "interval": 300,
                 "lazy": True,
                 "timeout": 5000,
@@ -165,7 +160,7 @@ def build_subscription(
                 "type": "url-test",
                 "include-all": True,
                 "exclude-type": "Direct|Reject|RejectDrop|Compatible|Pass|Dns",
-                "url": "https://cp.cloudflare.com/generate_204",
+                "url": "http://www.gstatic.com/generate_204",
                 "interval": 600,
                 "tolerance": 50,
             },
@@ -186,7 +181,6 @@ def build_subscription(
         ],
         "rules": rules,
     }
-
     return yaml.dump(
         config,
         allow_unicode=True,

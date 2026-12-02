@@ -55,7 +55,50 @@ def save_cache(path: Path, cache: dict[str, Any]) -> None:
     except Exception as e:
         logger.warning(f"Cache: не удалось записать {path}: {e}")
 
+NAME_REGISTRY_TTL_DAYS = 30
 
+
+def load_name_registry(path: Path) -> dict[str, Any]:
+    """Реестр стабильных номеров серверов для бренд-имён.
+    Структура: {"servers": {"ip:port": {"code","num","last_seen"}},
+                "counters": {"NED": 12, ...}}
+    Отдельный файл от кэша банов — работает и при cache.enabled=false.
+    """
+    if not path.exists():
+        return {"servers": {}, "counters": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {"servers": {}, "counters": {}}
+        data.setdefault("servers", {})
+        data.setdefault("counters", {})
+        return data
+    except Exception as e:
+        logger.warning(f"NameRegistry: не удалось прочитать {path}: {e}")
+        return {"servers": {}, "counters": {}}
+
+
+def save_name_registry(path: Path, registry: dict[str, Any]) -> None:
+    """Сохраняет реестр, выкидывая записи старше NAME_REGISTRY_TTL_DAYS.
+    Счётчики (counters) не уменьшаются — номера не переиспользуются.
+    """
+    now = time.time()
+    cutoff = now - NAME_REGISTRY_TTL_DAYS * 86400
+    servers = registry.get("servers", {})
+    registry["servers"] = {
+        k: v for k, v in servers.items()
+        if isinstance(v, dict)
+        and float(v.get("last_seen", now) or now) >= cutoff
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.write_text(
+            json.dumps(registry, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except Exception as e:
+        logger.warning(f"NameRegistry: не удалось записать {path}: {e}")
+        
 def filter_banned(
     proxies: list[dict[str, Any]],
     cache: dict[str, Any],

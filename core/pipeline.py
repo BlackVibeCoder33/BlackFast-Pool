@@ -25,6 +25,8 @@ from core.cache import (
     update_after_run,
 )
 from core.cdn_filter import filter_fake_speeds
+from core.cache import load_name_registry, save_name_registry
+from core.filter_rank import apply_brand_names
 from core.geoip import lookup_countries
 from core.service_check import get_service_concurrent, service_check_all
 from core.speed_test import get_speed_concurrent, speed_test_all
@@ -41,7 +43,57 @@ class PipelineResult:
     total_tcp_alive: int = 0
     total_speed_passed: int = 0
 
+def _log_survival_breakdown(proxies: list[dict[str, Any]], label: str) -> None:
+    """Диагностика выживаемости за ТСПУ: Reality vs остальные, CF-IP, типы.
+    Только логируется ([survival]), на фильтрацию не влияет.
+    """
+    if not proxies:
+        return
+    from collections import Counter
+    from core.cdn_filter import _is_cdn_ip
+    total = len(proxies)
+    reality = sum(
+        1 for p in proxies if (p.get("reality-opts") or {}).get("public-key")
+    )
+    cf_ip = sum(1 for p in proxies if _is_cdn_ip(str(p.get("server") or "")))
+    types = Counter(str(p.get("type") or "?") for p in proxies)
+    logger.info(
+        f"[survival] {label}: n={total} reality={reality} "
+        f"cf_ip={cf_ip} types={dict(types)}"
+    )
 
+def _log_source_yield(
+    checked: list[dict[str, Any]],
+    speed_results: list[dict[str, Any]],
+) -> None:
+    """Отдача по источникам: тестировано → прошли сервис → дали скорость.
+    Только логируется ([yield]), на фильтрацию не влияет.
+    Важно: дедуп отдаёт сервер первому источнику в списке config,
+    поэтому поздние источники получают кредит только за уникальные серверы.
+    """
+    from collections import Counter
+    tested: Counter = Counter()
+    passed: Counter = Counter()
+    fast: Counter = Counter()
+    for p in checked:
+        src = str(p.get("_source") or "?")
+        tested[src] += 1
+        svc = p.get("_services") or {}
+        if any(v.get("ok") for v in svc.values()):
+            passed[src] += 1
+    for p in speed_results:
+        if float(p.get("_speed_mbps", 0) or 0) > 0:
+            fast[str(p.get("_source") or "?")] += 1
+    order = sorted(tested, key=lambda s: (-fast.get(s, 0), -passed.get(s, 0), s))
+    for src in order:
+        t = tested[src]
+        svc_n = passed.get(src, 0)
+        spd_n = fast.get(src, 0)
+        pct = 100.0 * svc_n / t if t else 0.0
+        logger.info(
+            f"[yield] {src}: tested={t} svc={svc_n} ({pct:.1f}%) speed={spd_n}"
+        )
+        
 async def run_core_pipeline(
     config: dict[str, Any], is_github: bool
 ) -> PipelineResult:
@@ -49,7 +101,6 @@ async def run_core_pipeline(
     logger.info(f"Pipeline: старт ({'GitHub' if is_github else 'PC'})")
     logger.info("=" * 60)
     t_start = time.time()
-
     proxies_all = await fetch_all(
         config["subscriptions"],
         exclude_types=config.get("exclude_types", []),
@@ -57,19 +108,15 @@ async def run_core_pipeline(
     logger.info(f"[1] После парсинга: {len(proxies_all)}")
     ru_after_parse = sum(1 for p in proxies_all if p.get("_is_russian"))
     logger.info(f"[1] РФ-серверов после парсинга: {ru_after_parse}")
-
     udp_types = set(config.get("udp_types", ["hysteria2"]))
-
     tcp_proxies = [p for p in proxies_all if p.get("type") not in udp_types]
     hy2_proxies = [p for p in proxies_all if p.get("type") in udp_types]
     logger.info(
         f"[1.5] Разделение: TCP-протоколов {len(tcp_proxies)}, "
         f"UDP/hy2 {len(hy2_proxies)}"
     )
-
     tcp_reps, tcp_map = group_by_server_port(tcp_proxies)
     logger.info(f"[1.5] TCP уникальных (server, port): {len(tcp_reps)}")
-
     tcp_cfg = config.get("tcp_check", {})
     tcp_alive, _ = await tcp_check_all(
         tcp_reps,
@@ -79,28 +126,23 @@ async def run_core_pipeline(
     max_ping = config["thresholds"]["max_ping_ms"]
     tcp_alive = [p for p in tcp_alive if p.get("_tcp_ping_ms", 1e9) <= max_ping]
     logger.info(f"[2] TCP живых и <= {max_ping} мс: {len(tcp_alive)}")
-
     for p in hy2_proxies:
         p["_tcp_ok"] = True
         p["_tcp_ping_ms"] = 0.0
         p["_tcp_skip"] = True
     logger.info(f"[2] hy2 к service-check: {len(hy2_proxies)}")
-
     alive = tcp_alive + hy2_proxies
     logger.info(f"[2.5] Всего к service-check: {len(alive)}")
     ru_alive = sum(1 for p in alive if p.get("_is_russian"))
     logger.info(f"[2.5] РФ-серверов к service-check: {ru_alive}")
-
     st = config.get("speed_test", {})
     scfg = config.get("service_check", {})
     svc_concurrent = get_service_concurrent(config, is_github)
     spd_concurrent = get_speed_concurrent(config, is_github)
-
     cache_cfg = config.get("cache", {}) or {}
     cache_enabled = bool(cache_cfg.get("enabled", False))
     cache_path = base_dir() / cache_cfg.get("cache_file", "out/cache.json")
     cache_data = load_cache(cache_path) if cache_enabled else {"servers": {}}
-
     if cache_enabled:
         logger.info(
             f"[cache] path={cache_path.resolve()} "
@@ -113,7 +155,6 @@ async def run_core_pipeline(
             float(cache_cfg.get("ban_duration_hours", 2)),
         )
         logger.info(f"[cache] alive: {alive_before} → {len(alive)}")
-
     checked = await service_check_all(
         alive,
         config["services"],
@@ -132,19 +173,19 @@ async def run_core_pipeline(
     logger.info(f"[2.5] hy2 прошли service-check: {hy2_relevant} из {hy2_checked}")
     ru_after_service = sum(1 for p in relevant if p.get("_is_russian"))
     logger.info(f"[2.5] РФ-серверов прошли service-check: {ru_after_service}")
-
+    # ДИАГНОСТИКА: кто выживает за ТСПУ (Reality vs остальные, CF-IP, типы).
+    _log_survival_breakdown(checked, "svc-tested")
+    _log_survival_breakdown(relevant, "svc-pass")
     test_urls = st.get("test_urls")
     if not test_urls:
         test_urls = [
             st.get("test_url", "https://speed.cloudflare.com/__down?bytes=2000000")
         ]
-    
     timeout = float(st.get("timeout_seconds", 20))
     retest = int(st.get("retest_count", 2))
     retest_pause = float(st.get("retest_pause_seconds", 0))
     min_bytes = int(st.get("min_measure_bytes", 300000))
     peak_win = float(st.get("peak_window_seconds", 0.5))
-    
     speed_results = await speed_test_all(
         relevant,
         test_urls=test_urls,
@@ -155,15 +196,13 @@ async def run_core_pipeline(
         min_bytes=min_bytes,
         peak_window_sec=peak_win,
     )
-
-    # Отсеиваем CDN-прокси с нереальными скоростями (CF-to-CF кэш).
-    speed_results = filter_fake_speeds(speed_results)
-
-    # Гео-детект по IP: нужен для профилей с exclude_geo, где имя
-    # не содержит гео-подсказок (напр. "Node 123" с IP в США).
-    # Если сервис недоступен — фильтр работает как раньше (только по именам).
+    # Отсеиваем CDN-прокси. exclude_all_cf (B) — режим «без Cloudflare».
+    cdn_cfg = config.get("cdn_filter", {}) or {}
+    speed_results = filter_fake_speeds(
+        speed_results,
+        exclude_all_cf=bool(cdn_cfg.get("exclude_all_cf", False)),
+    )
     await lookup_countries(speed_results)
-
     geo_filled = sum(1 for p in speed_results if p.get("_country_code"))
     if speed_results and geo_filled == 0:
         logger.warning(
@@ -176,31 +215,24 @@ async def run_core_pipeline(
             f"[geoip] PARTIAL: {geo_filled}/{len(speed_results)} серверов "
             f"получили страну (<50%)."
         )
-
     ru_after_speed = sum(1 for p in speed_results if p.get("_is_russian"))
     logger.info(f"[3] РФ-серверов после speed-test: {ru_after_speed}")
-
-    # Диагностика распределений после speed-test (читается в анализ-скрипте).
-    # В логике фильтрации не используется, только логируется.
+    _log_source_yield(checked, speed_results)
     if speed_results:
         from collections import Counter as _Counter
-
         proto_stats = _Counter(str(p.get("type") or "?") for p in speed_results)
         country_stats = _Counter(
             (str(p.get("_country_code") or "??")).upper() for p in speed_results
         )
         src_stats = _Counter(str(p.get("_source") or "?") for p in speed_results)
-
         speeds_sorted = sorted(
             float(p.get("_speed_mbps", 0) or 0) for p in speed_results
         )
         if speeds_sorted:
             n = len(speeds_sorted)
-
             def _pct(arr: list[float], q: float) -> float:
                 idx = max(0, min(n - 1, int(round((n - 1) * q))))
                 return round(arr[idx], 2)
-
             logger.info(
                 f"[stats] speed percentiles: "
                 f"p10={_pct(speeds_sorted, 0.10)} "
@@ -214,7 +246,6 @@ async def run_core_pipeline(
         logger.info(f"[stats] protocols: {dict(proto_stats)}")
         logger.info(f"[stats] countries top15: {country_stats.most_common(15)}")
         logger.info(f"[stats] sources top15: {src_stats.most_common(15)}")
-
     if cache_enabled:
         cache_data = update_after_run(
             speed_results,
@@ -231,12 +262,21 @@ async def run_core_pipeline(
             f"[cache] сохранён: {len(cache_data.get('servers', {}))} записей, "
             f"активных банов: {banned_count}"
         )
-
     min_speed = config["thresholds"]["min_speed_mbps"]
     profiles = config.get("subscription_profiles", [])
-    
     result = PipelineResult()
-
+    naming_cfg = config.get("naming", {}) or {}
+    brand_enabled = bool(naming_cfg.get("enabled", False))
+    brand_prefix = str(naming_cfg.get("prefix", "BVC33"))
+    registry_path = base_dir() / str(
+        naming_cfg.get("registry_file", "out/name_registry.json")
+    )
+    name_registry = load_name_registry(registry_path) if brand_enabled else {}
+    if brand_enabled:
+        logger.info(
+            f"[naming] бренд='{brand_prefix}', в реестре "
+            f"{len(name_registry.get('servers', {}))} серверов"
+        )
     if profiles:
         selections = build_profiles(
             speed_results,
@@ -249,7 +289,6 @@ async def run_core_pipeline(
             path = profile["path"]
             prefix = profile.get("group_prefix", profile["name"])
             selected = selections.get(path, [])
-            
             selected_tcp = [p for p in selected if not p.get("_tcp_skip")]
             selected_hy2 = [p for p in selected if p.get("_tcp_skip")]
             max_fp_variants = int(
@@ -259,24 +298,21 @@ async def run_core_pipeline(
                 selected_tcp, tcp_map, max_fp_variants=max_fp_variants
             )
             base_list = list(expanded_tcp) + list(selected_hy2)
-            
+            if brand_enabled:
+                base_list = apply_brand_names(
+                    base_list, name_registry, prefix=brand_prefix
+                )
             final_list = sort_by_speed(ensure_unique_names(base_list))
             if not final_list:
                 logger.warning(f"[profiles] '{path}' пуст — пропуск")
                 continue
-                
-            # Передаем флаг блокировки, если в конфиге профиля задан exclude_geo
-            # (Но не применяем его для ChatGPT)
             should_block_us = bool(profile.get("exclude_geo")) and "chatgpt" not in path
-            
             result.yaml_subscriptions[path] = build_subscription(
-                final_list, 
+                final_list,
                 group_prefix=prefix,
                 block_us_ca=should_block_us
             )
             result.counts[path] = len(final_list)
-
-            # karing_only: Hiddify-подписку для этого профиля не собираем
             karing_only = bool(profile.get("karing_only", False))
             if karing_only:
                 logger.info(f"[hiddify] '{path}': пропущено (karing_only)")
@@ -285,15 +321,17 @@ async def run_core_pipeline(
                 if hiddify_b64:
                     result.hiddify_subscriptions[path] = hiddify_b64
                     logger.info(f"[hiddify] '{path}': {len(final_list)} записей")
-
             logger.info(f"[profiles] '{path}': {len(final_list)} записей (уникальных {len(selected)})")
-
+    if brand_enabled:
+        save_name_registry(registry_path, name_registry)
+        logger.info(
+            f"[naming] реестр сохранён: "
+            f"{len(name_registry.get('servers', {}))} серверов"
+        )
     elapsed = time.time() - t_start
     russian_passed = [p for p in speed_results if p.get("_is_russian")]
     logger.info(f"[4] Pipeline завершён за {elapsed:.0f} с. РФ прошли speed-test: {len(russian_passed)}")
-
     result.total_fetched = len(proxies_all)
     result.total_tcp_alive = len(alive)
     result.total_speed_passed = len(speed_results)
-
     return result

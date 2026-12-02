@@ -274,3 +274,73 @@ def sort_by_speed(proxies: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return speed * stability_bonus
 
     return sorted(proxies, key=_key, reverse=True)
+
+_SPORTS_CODES: dict[str, str] = {
+    "NL": "NED", "DE": "GER", "US": "USA", "GB": "GBR", "RU": "RUS",
+    "HK": "HKG", "FR": "FRA", "ES": "ESP", "IT": "ITA", "PL": "POL",
+    "SE": "SWE", "CH": "SUI", "AT": "AUT", "BE": "BEL", "BR": "BRA",
+    "CA": "CAN", "FI": "FIN", "NO": "NOR", "DK": "DEN", "IE": "IRL",
+    "PT": "POR", "CZ": "CZE", "TR": "TUR", "UA": "UKR", "KZ": "KAZ",
+    "JP": "JPN", "KR": "KOR", "SG": "SGP", "AU": "AUS", "NZ": "NZL",
+    "IN": "IND", "CN": "CHN", "TW": "TWN", "AE": "UAE", "IL": "ISR",
+    "ZA": "RSA", "EE": "EST", "LV": "LAT", "LT": "LTU", "RO": "ROU",
+    "BG": "BUL", "HU": "HUN", "GR": "GRE", "HR": "CRO", "RS": "SRB",
+    "SK": "SVK", "SI": "SLO", "MD": "MDA", "BY": "BLR", "GE": "GEO",
+    "AM": "ARM", "AZ": "AZE", "UZ": "UZB", "KG": "KGZ", "TH": "THA",
+    "VN": "VIE", "MY": "MAS", "ID": "INA", "PH": "PHI", "AR": "ARG",
+    "CL": "CHI", "MX": "MEX", "CO": "COL", "PE": "PER", "EG": "EGY",
+    "NG": "NGR", "KE": "KEN", "IS": "ISL", "LU": "LUX", "MT": "MLT",
+    "CY": "CYP", "AL": "ALB", "MK": "MKD", "BA": "BIH", "ME": "MNE",
+    "XK": "KOS", "LI": "LIE", "MC": "MON", "AD": "AND", "SM": "SMR",
+    "SA": "KSA", "QA": "QAT", "KW": "KUW", "OM": "OMA", "BH": "BHR",
+    "JO": "JOR", "LB": "LBN", "IQ": "IRQ", "IR": "IRI", "PK": "PAK",
+    "BD": "BAN", "LK": "SRI", "NP": "NEP", "MM": "MYA", "KH": "CAM",
+    "LA": "LAO", "MN": "MGL", "MO": "MAC", "PA": "PAN", "CR": "CRC",
+    "EC": "ECU", "UY": "URU", "PY": "PAR", "BO": "BOL", "VE": "VEN",
+    "DO": "DOM", "GT": "GUA", "CU": "CUB", "JM": "JAM", "TT": "TRI",
+    "BS": "BAH", "PR": "PUR", "MA": "MAR", "TN": "TUN", "DZ": "ALG",
+}
+
+
+def _brand_country(code: str) -> str:
+    """ISO-2 → спортивный код (NED/GER). Нет в таблице — оставляем ISO-2."""
+    c = (code or "").strip().upper()
+    if not c or len(c) != 2 or not c.isalpha():
+        return "UNK"
+    return _SPORTS_CODES.get(c, c)
+
+
+def apply_brand_names(
+    proxies: list[dict[str, Any]],
+    registry: dict[str, Any],
+    prefix: str = "BVC33",
+) -> list[dict[str, Any]]:
+    """Имена вида 'BVC33 | NED 001 | 28.52 Mb/s'.
+
+    Номер закрепляется за server:port навсегда (реестр между прогонами).
+    Страна берётся из GeoIP при первом появлении и фиксируется.
+    Скорость — из последнего замера. Модифицирует список in-place.
+    """
+    import time as _time
+    servers = registry.setdefault("servers", {})
+    counters = registry.setdefault("counters", {})
+    now = _time.time()
+    for p in proxies:
+        key = f"{p.get('server') or '?'}:{p.get('port') or '?'}"
+        entry = servers.get(key)
+        if not isinstance(entry, dict):
+            code = _brand_country(str(p.get("_country_code") or ""))
+            num = int(counters.get(code, 0)) + 1
+            counters[code] = num
+            entry = {"code": code, "num": num}
+            servers[key] = entry
+        entry["last_seen"] = now
+        code = str(entry.get("code") or "UNK")
+        num = int(entry.get("num") or 0)
+        speed = float(p.get("_speed_mbps", 0) or 0)
+        name = f"{prefix} | {code} {num:03d} | {speed:.2f} Mb/s"
+        if p.get("_alt_fp_of"):
+            fp = str(p.get("client-fingerprint") or "default")
+            name = f"{name} [{fp}]"
+        p["name"] = name
+    return proxies

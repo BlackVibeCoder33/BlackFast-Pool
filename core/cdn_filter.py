@@ -46,40 +46,38 @@ def _is_cdn_ip(server: str) -> bool:
 def filter_fake_speeds(
     proxies: list[dict[str, Any]],
     max_plausible_mbps: float = 500.0,
+    exclude_all_cf: bool = False,
 ) -> list[dict[str, Any]]:
     """Убирает CDN-прокси с нереально высокой скоростью.
-
-    Порог 500 Mbps эмпирический: реальный VPN через публичный сервер
-    редко даёт >500 Mbps — это уже физика канала. А CF-to-CF кэш
-    `dl.google.com` легко выдаёт 800–1200 Mbps.
+    exclude_all_cf=True (режим B): убираем ВСЕ CF-IP независимо от скорости.
     """
     result: list[dict[str, Any]] = []
     removed_cf_ip = 0
     removed_cf_domain = 0
+    removed_cf_all = 0
     for p in proxies:
+        server = str(p.get("server") or "")
         speed = float(p.get("_speed_mbps", 0) or 0)
+        is_cf_ip = _is_cdn_ip(server)
+        if exclude_all_cf and is_cf_ip:
+            removed_cf_all += 1
+            continue
         if speed <= max_plausible_mbps:
             result.append(p)
             continue
-
-        server = str(p.get("server") or "")
-        if _is_cdn_ip(server):
+        if is_cf_ip:
             removed_cf_ip += 1
             continue
-
-        # Проверяем: сервер — это IP или домен?
-        # Если IP — оставляем (>500 Mbps на реальном IP возможны, это VPS с платным каналом).
-        # Если домен — почти всегда CF-кэш, отсеиваем как suspect.
         try:
             ipaddress.ip_address(server)
-            # Настоящий IP, не в CF-диапазоне, но > max_plausible_mbps.
-            # Оставляем: может быть реальный быстрый сервер.
             result.append(p)
         except ValueError:
-            # Домен + нереальная скорость = CF-кэш `dl.google.com` через CF-прокси.
             removed_cf_domain += 1
             continue
-
+    if removed_cf_all:
+        logger.info(
+            f"CDN-фильтр: режим no-CF — убрано {removed_cf_all} CF-IP серверов"
+        )
     if removed_cf_ip or removed_cf_domain:
         logger.info(
             f"CDN-фильтр: убрано {removed_cf_ip + removed_cf_domain} серверов "
