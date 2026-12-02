@@ -49,15 +49,176 @@ subscriptions:
     enabled: true
   - name: "v2rayroot-ss"
     url: "https://raw.githubusercontent.com/V2RayRoot/V2RayConfig/refs/heads/main/Config/shadowsocks.txt"
-    enabled: true
+    enabled: false  # только ss, а ss в exclude_types — чистая потеря времени
 
   # --- HAMEDCODE ---
   - name: "hamedcode-vless"
     url: "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/vless.txt"
     enabled: true
 
+  # --- ВОЛНА 1: новые источники (проверены analyze_sources 02.12) ---
+  - name: "solispirit-all"
+    url: "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/refs/heads/main/all_configs.txt"
+    enabled: false  # 0 из 1154 (22:00), 1 из 1154 (20:22) — не окупает 5 мин
+
+  - name: "anaer-clash"
+    url: "https://anaer.github.io/Sub/clash.yaml"
+    enabled: false  # 0 из 562 в обоих прогонах
+
+  - name: "0xradikal-verified"
+    url: "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/verified/configs.txt"
+    enabled: true
+
+  - name: "4n0nymou3-tested"
+    url: "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs_tested.txt"
+    enabled: false  # 0 из ~49 в 4 ночных прогонах
+
+  - name: "ermaozi-clash"
+    url: "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/clash.yml"
+    enabled: true
+
+  - name: "ermaozi-v2ray"
+    url: "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt"
+    enabled: true
+
+  # --- ВОЛНА 2: все проверенные источники (analyze_sources 02.12 20:22) ---
+  - name: "hiztin-2"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/2.txt"
+    enabled: false  # 0 из ~42 в 4 прогонах
+
+  - name: "hiztin-7"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/7.txt"
+    enabled: true
+
+  - name: "hiztin-13"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/13.txt"
+    enabled: true
+
+  - name: "hiztin-14"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/14.txt"
+    enabled: true
+
+  - name: "hiztin-17"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/17.txt"
+    enabled: false  # 0 из 7 в 3 прогонах
+
+  - name: "hiztin-21"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/21.txt"
+    enabled: true
+
+  - name: "hiztin-25"
+    url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/25.txt"
+    enabled: false  # 0 из ~50 в 4 прогонах
+
+  - name: "igareck-black-rus"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_VLESS_RUS.txt"
+    enabled: true
+
+  - name: "igareck-VLESS-mobile"
+    url: "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Export/Clash/RU_DIRECT/BLACK_VLESS_RUS_mobile_clash_rudirect.yaml"
+    enabled: true
+
+  - name: "igareck-SS-All"
+    url: "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Export/Clash/RU_DIRECT/BLACK_SS%2BAll_RUS_clash_rudirect.yaml"
+    enabled: true
+
+  - name: "igareck-bitbucket-cidr-all"
+    url: "https://bitbucket.org/igareck/vpn-configs-for-russia/raw/main/WHITE-CIDR-RU-all.txt"
+    enabled: true
+
+  - name: "wlunlocker-blacklist"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/blacklist_all.txt"
+    enabled: false  # 0 из 115; рабочий у них — blacklist_vpn2
+
+  - name: "shabane-kamaji"
+    url: "https://raw.githubusercontent.com/shabane/kamaji/master/hub/self/tested/merged.txt"
+    enabled: false  # 0 из ~5 в 3 прогонах
+
+  - name: "roosterkid-v2ray"
+    url: "https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt"
+    enabled: true
+
+  - name: "itsyebekhe-psg-mix"
+    url: "https://raw.githubusercontent.com/itsyebekhe/PSG/main/subscriptions/xray/mix"
+    enabled: false  # 0 из ~11 в 4 прогонах
+
+  - name: "mahdibland-eternity"
+    url: "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/refs/heads/master/Eternity.yml"
+    enabled: false  # 0 из 9 в 3 прогонах
+
+  - name: "surfboard-hy2"
+    url: "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/hysteria2"
+    enabled: false  # 0 из 1 в 4 прогонах
+
+  - name: "dream4network-reality"
+    url: "https://raw.githubusercontent.com/dream4network/telegram-configs-collector/main/protocols/reality"
+    enabled: true
+
+  - name: "luxxuria-speed"
+    url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/speed_tested.txt"
+    enabled: true
+
+  - name: "zieng2-wl-vless"
+    url: "https://raw.githubusercontent.com/zieng2/wl/main/vless_universal.txt"
+    enabled: false  # 0 из ~4 в 4 прогонах
+
+  - name: "vxiaov-links"
+    url: "https://raw.githubusercontent.com/vxiaov/free_proxies/refs/heads/main/links.txt"
+    enabled: true
+
+  # leon406 — самый крупный (19952), поставлен последним: дедуп отдаёт
+  # сервер первому источнику в списке, так увидим его чистый довесок.
+  - name: "leon406-vless"
+    url: "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/vless"
+    enabled: false  # 0 из 11883 (02.12 22:00) — 73% времени прогона впустую
+
+  # --- ВОЛНА 3: соседи чемпионов (по repo_files.txt 03.12) ---
+  - name: "igareck-ss-weak-dpi"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS_WEAK_DPI_RUS.txt"
+    enabled: true
+
+  - name: "igareck-ss-all-raw"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS%2BAll_RUS.txt"
+    enabled: true
+
+  - name: "igareck-ss-all-proxies"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Export/Clash/PROXIES_ONLY/BLACK_SS%2BAll_RUS_clash_proxies.yaml"
+    enabled: true
+
+  - name: "igareck-vless-mobile-pc"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Export/v2rayN_PC/BLACK_VLESS_RUS_mobile_v2rayN.txt"
+    enabled: true
+
+  - name: "igareck-cidr-checked"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt"
+    enabled: true
+
+  - name: "igareck-sni-all"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt"
+    enabled: true
+
+  - name: "wlunlocker-vpn1"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/blacklist_vpn1.txt"
+    enabled: true
+
+  - name: "flat-black-lte"
+    url: "https://raw.githubusercontent.com/FLAT447/v2ray-lists/main/BLACK_LTE.txt"
+    enabled: true
+
+  - name: "flat-white-lite"
+    url: "https://raw.githubusercontent.com/FLAT447/v2ray-lists/main/WHITE_LITE.txt"
+    enabled: true
+
+  - name: "luxxuria-ping"
+    url: "https://raw.githubusercontent.com/luxxuria/harvester/main/ping_tested.txt"
+    enabled: true
+
+  - name: "luxxuria-nonru"
+    url: "https://raw.githubusercontent.com/luxxuria/harvester/main/non_ru.txt"
+    enabled: true
+
 thresholds:
-  max_ping_ms: 400
+  max_ping_ms: 900
   min_speed_mbps: 3
   # Максимальная задержка до сервиса (мс).
   max_service_latency_ms: 2500
@@ -80,12 +241,24 @@ dedupe:
 # ss — Shadowsocks: нет uTLS-fp, через DPI МТС/Йота нестабилен.
 exclude_types:
   - "ss"
+  - "trojan"
+  - "anytls"
+  - "http"
+  - "socks5"
+
+naming:
+  enabled: true
+  prefix: "BVC33"
+  registry_file: "out/name_registry.json"
 
 anti_dpi:
   enabled: true
   fragment: true
   fragment_fallback_delay: "500ms"
   record_fragment: true    
+
+cdn_filter:
+  exclude_all_cf: false
 
 subscription_profiles:
   - name: "BlackFast TG+YT"
@@ -261,23 +434,23 @@ services:
   youtube:
     url: "https://www.youtube.com/generate_204"
     expect_status: 204
-    timeout_seconds: 5
+    timeout_seconds: 3
   instagram:
     url: "https://www.instagram.com/robots.txt"
     expect_status: 200
-    timeout_seconds: 5
+    timeout_seconds: 3
   telegram:
     url: "https://web.telegram.org/"
     expect_status: 200
-    timeout_seconds: 5
+    timeout_seconds: 3
   chatgpt:
     url: "https://chatgpt.com/cdn-cgi/trace"
     expect_status: 200
-    timeout_seconds: 5
+    timeout_seconds: 3
   flashscore:
     url: "https://www.flashscorekz.com/"
     expect_status: 200
-    timeout_seconds: 5
+    timeout_seconds: 3
 
 schedule:
   update_interval_minutes: 60
@@ -302,14 +475,14 @@ speed_test:
     - "https://dl.google.com/android/repository/platform-28_r06.zip"
     - "https://speed.cloudflare.com/__down?bytes=10000000"
     - "https://speed.cloudflare.com/__down?bytes=25000000"
-  timeout_seconds: 45
+  timeout_seconds: 20
   retest_count: 2
   retest_pause_seconds: 2
   min_measure_bytes: 1000000
   peak_window_seconds: 0.3
 
 cache:
-  enabled: true
+  enabled: false
   ban_after_consecutive_failures: 3
   ban_duration_hours: 2
   cache_file: "out/cache.json"
