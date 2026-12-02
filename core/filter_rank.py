@@ -315,10 +315,11 @@ def apply_brand_names(
     registry: dict[str, Any],
     prefix: str = "BVC33",
 ) -> list[dict[str, Any]]:
-    """Имена вида 'BVC33 | NED 001 | 28.52 Mb/s'.
+    """Имена вида 'BVC33 | 🇳🇱 NED 001 | 28.52 Mb/s'.
 
     Номер закрепляется за server:port навсегда (реестр между прогонами).
     Страна берётся из GeoIP при первом появлении и фиксируется.
+    Флаг-эмодзи считается из ISO-кода (_country_code) каждый раз заново.
     Скорость — из последнего замера. Модифицирует список in-place.
     """
     import time as _time
@@ -338,7 +339,9 @@ def apply_brand_names(
         code = str(entry.get("code") or "UNK")
         num = int(entry.get("num") or 0)
         speed = float(p.get("_speed_mbps", 0) or 0)
-        name = f"{prefix} | {code} {num:03d} | {speed:.2f} Mb/s"
+        flag = _code_to_flag(str(p.get("_country_code") or ""))
+        label = f"{flag} {code}" if flag else code
+        name = f"{prefix} | {label} {num:03d} | {speed:.2f} Mb/s"
         if p.get("_alt_fp_of"):
             fp = str(p.get("client-fingerprint") or "default")
             name = f"{name} [{fp}]"
