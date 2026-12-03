@@ -217,6 +217,27 @@ subscriptions:
     url: "https://raw.githubusercontent.com/luxxuria/harvester/main/non_ru.txt"
     enabled: true
 
+  # --- ВОЛНА 3: дневные бойцы (из repo_files чемпионов) ---
+  - name: "igareck-vless-mobile"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_VLESS_RUS_mobile.txt"
+    enabled: true
+
+  - name: "igareck-cidr-checked"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-CIDR-RU-checked.txt"
+    enabled: true
+
+  - name: "wlunlocker-sni-ru"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/white_sni_ru.txt"
+    enabled: true
+
+  - name: "luxxuria-nonru"
+    url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/non_ru.txt"
+    enabled: true
+
+  - name: "flat-white-lite"
+    url: "https://github.com/FLAT447/v2ray-lists/raw/refs/heads/main/WHITE_LITE.txt"
+    enabled: true
+
 thresholds:
   max_ping_ms: 900
   min_speed_mbps: 3
@@ -435,8 +456,21 @@ subscription_profiles:
     group_prefix: "BlackFast Daytime"
     required_services:
       - telegram
-      - youtube
-    min_speed_mbps: 5
+    min_speed_mbps: 1
+    exclude_name_contains:
+      - "deep-links.com"
+      - "fastervpn"
+
+  # --- ДНЕВНОЙ IG (для пика ТСПУ) ---
+  # Требует только telegram (youtube+instagram днём часто отваливаются).
+  # Использовать ВМЕСТО tg-yt-ig когда основная подписка пуста.
+  - name: "BlackFast Daytime IG"
+    path: "daytime-ig"
+    filename: "Global-BlackFast-Daytime-IG.yaml"
+    group_prefix: "BlackFast Daytime IG"
+    required_services:
+      - telegram
+    min_speed_mbps: 1
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"      
