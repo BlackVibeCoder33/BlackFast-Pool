@@ -426,6 +426,21 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
+  # --- ДНЕВНОЙ ПРОФИЛЬ (пик ТСПУ) ---
+  # Приоритет: CF-фронты + vmess, без hy2 (мёртв днём),
+  # сниженный min_speed (5 вместо 12).
+  - name: "BlackFast Daytime"
+    path: "daytime"
+    filename: "Global-BlackFast-Daytime.yaml"
+    group_prefix: "BlackFast Daytime"
+    required_services:
+      - telegram
+      - youtube
+    min_speed_mbps: 5
+    exclude_name_contains:
+      - "deep-links.com"
+      - "fastervpn"      
+
 # Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
 udp_types:
   - hysteria2
@@ -453,7 +468,7 @@ services:
     timeout_seconds: 3
 
 schedule:
-  update_interval_minutes: 60
+  update_interval_minutes: 30
 
 http_server:
   host: "0.0.0.0"
@@ -478,7 +493,7 @@ speed_test:
   timeout_seconds: 20
   retest_count: 2
   retest_pause_seconds: 2
-  min_measure_bytes: 1000000
+  min_measure_bytes: 300000
   peak_window_seconds: 0.3
 
 cache:
