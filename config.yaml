@@ -36,7 +36,7 @@ subscriptions:
   # --- AVIAMASTERS ---
   - name: "aviamasters-all"
     url: "https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/all_configs.txt"
-    enabled: true
+    enabled: false  # 71% времени прогона, 0 в stable (04.12 19:07 и 23:02)
 
   # --- WLUNLOCKER (только vpn2) ---
   - name: "wlunlocker-vpn2"
@@ -224,7 +224,7 @@ subscriptions:
 
   - name: "igareck-cidr-checked"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-CIDR-RU-checked.txt"
-    enabled: true
+    enabled: false  # дубль: тот же файл уже есть в волне «соседи чемпионов»
 
   - name: "wlunlocker-sni-ru"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/white_sni_ru.txt"
@@ -232,22 +232,27 @@ subscriptions:
 
   - name: "luxxuria-nonru"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/non_ru.txt"
-    enabled: true
+    enabled: false  # дубль: тот же файл уже есть в волне «соседи чемпионов»
 
   - name: "flat-white-lite"
     url: "https://github.com/FLAT447/v2ray-lists/raw/refs/heads/main/WHITE_LITE.txt"
+    enabled: false  # дубль: тот же файл уже есть в волне «соседи чемпионов»
+
+  # --- Reality-список: Reality выживает в 7 раз лучше обычного vless ---
+  - name: "igareck-reality-mobile"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
     enabled: true
 
 thresholds:
   max_ping_ms: 900
   min_speed_mbps: 3
   # Максимальная задержка до сервиса (мс).
-  max_service_latency_ms: 2500
+  max_service_latency_ms: 4000
 
 # Переопределение порогов для конкретных типов прокси.
 thresholds_by_type:
   hysteria2:
-    max_service_latency_ms: 2000
+    max_service_latency_ms: 3000
 
 # Один сервер = один client-fingerprint. Ключ дедупа — 
 # type:server:port:auth:cipher (без fp). При коллизии выбирается 
@@ -476,30 +481,70 @@ subscription_profiles:
       - "fastervpn"      
 
 # Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
+  # --- STABLE: только те, кто ДЕРЖАЛ соединение 3 минуты ---
+  - name: "BlackFast Stable"
+    path: "stable"
+    filename: "Global-BlackFast-Stable.yaml"
+    group_prefix: "BlackFast Stable"
+    required_services:
+      - telegram
+      - youtube
+    min_speed_mbps: 1
+    require_hold: true
+    exclude_name_contains:
+      - "deep-links.com"
+      - "fastervpn"
+
+  - name: "BlackFast Stable IG"
+    path: "stable-ig"
+    filename: "Global-BlackFast-Stable-IG.yaml"
+    group_prefix: "BlackFast Stable IG"
+    required_services:
+      - telegram
+      - youtube
+      - instagram
+    min_speed_mbps: 1
+    require_hold: true
+    exclude_name_contains:
+      - "deep-links.com"
+      - "fastervpn"
+
 udp_types:
-  - hysteria2
+  - "hysteria2"
+
+hold_test:
+  enabled: true
+  duration_sec: 180
+  probe_interval_sec: 15
+  probe_timeout_sec: 5
+  group_size: 50
+  concurrent_groups: 2
+  min_ok_ratio: 0.8
+  max_gap_sec: 45
+  probe_url: "https://www.youtube.com/generate_204"
+  service_timeout_sec: 6
 
 services:
   youtube:
     url: "https://www.youtube.com/generate_204"
     expect_status: 204
-    timeout_seconds: 3
+    timeout_seconds: 6
   instagram:
     url: "https://www.instagram.com/robots.txt"
     expect_status: 200
-    timeout_seconds: 3
+    timeout_seconds: 6
   telegram:
     url: "https://web.telegram.org/"
     expect_status: 200
-    timeout_seconds: 3
+    timeout_seconds: 6
   chatgpt:
     url: "https://chatgpt.com/cdn-cgi/trace"
     expect_status: 200
-    timeout_seconds: 3
+    timeout_seconds: 6
   flashscore:
     url: "https://www.flashscorekz.com/"
     expect_status: 200
-    timeout_seconds: 3
+    timeout_seconds: 6
 
 schedule:
   update_interval_minutes: 30
@@ -514,7 +559,7 @@ tcp_check:
 
 service_check:
   concurrent_pc: 12
-  concurrent_github: 8
+  concurrent_github: 12
   retry_on_connect_error: true
 
 speed_test:
@@ -524,7 +569,7 @@ speed_test:
     - "https://dl.google.com/android/repository/platform-28_r06.zip"
     - "https://speed.cloudflare.com/__down?bytes=10000000"
     - "https://speed.cloudflare.com/__down?bytes=25000000"
-  timeout_seconds: 20
+  timeout_seconds: 35
   retest_count: 2
   retest_pause_seconds: 2
   min_measure_bytes: 300000
