@@ -195,6 +195,53 @@ def build_single_config(proxy: dict[str, Any], http_port: int) -> dict[str, Any]
     }
 
 
+HOLD_PROXY_BASE = 11800
+
+
+def build_multi_config(
+    proxies: list[dict[str, Any]],
+    base_port: int = HOLD_PROXY_BASE,
+) -> tuple[dict[str, Any], list[tuple[dict[str, Any], int]]] | None:
+    """Один конфиг sing-box на N серверов: N outbound + N http-inbound.
+
+    Роутинг по inbound-тегу: каждый локальный порт ведёт строго к своему
+    серверу. Позволяет холдить 50 серверов в одном процессе вместо 50.
+    Возвращает (config, [(proxy, port), ...]) или None, если ни один
+    сервер не поддержан.
+    """
+    inbounds: list[dict[str, Any]] = []
+    outbounds: list[dict[str, Any]] = []
+    rules: list[dict[str, Any]] = []
+    mapping: list[tuple[dict[str, Any], int]] = []
+    for p in proxies:
+        idx = len(mapping)
+        tag = f"proxy-{idx}"
+        ob = convert_proxy(p, tag)
+        if ob is None:
+            continue
+        port = base_port + idx
+        in_tag = f"http-in-{idx}"
+        inbounds.append({
+            "type": "http",
+            "tag": in_tag,
+            "listen": "127.0.0.1",
+            "listen_port": port,
+        })
+        outbounds.append(ob)
+        rules.append({"inbound": [in_tag], "outbound": tag})
+        mapping.append((p, port))
+    if not mapping:
+        return None
+    outbounds.append({"type": "direct", "tag": "direct"})
+    config: dict[str, Any] = {
+        "log": {"level": "error"},
+        "inbounds": inbounds,
+        "outbounds": outbounds,
+        "route": {"rules": rules, "final": "direct"},
+    }
+    return config, mapping
+
+
 def write_config(config: dict[str, Any], path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:

@@ -75,6 +75,7 @@ def build_profiles(
     min_speed_mbps: float,
     max_service_latency_ms: float | None = None,
     thresholds_by_type: dict[str, dict[str, Any]] | None = None,
+    verbose: bool = True,
 ) -> dict[str, list[dict[str, Any]]]:
     thresholds_by_type = thresholds_by_type or {}
     result: dict[str, list[dict[str, Any]]] = {}
@@ -83,6 +84,7 @@ def build_profiles(
         required = profile["required_services"]
         profile_min_speed = float(profile.get("min_speed_mbps", min_speed_mbps))
         allow_russian = bool(profile.get("allow_russian", False))
+        require_hold = bool(profile.get("require_hold", False))
         exclude_patterns = [
             str(x).lower()
             for x in profile.get("exclude_name_contains", [])
@@ -92,17 +94,16 @@ def build_profiles(
         exclude_geo_iso = {
             g.upper() for g in exclude_geo if len(g) == 2 and g.isalpha()
         }
-
         selected: list[dict[str, Any]] = []
         excluded_by_pattern = 0
         excluded_russian = 0
         excluded_by_latency = 0
         excluded_by_geo = 0
+        excluded_by_hold = 0
         for p in proxies:
             if p.get("_is_russian") and not allow_russian:
                 excluded_russian += 1
                 continue
-            
             if exclude_geo:
                 # Собираем все имена дублей (их сохраняет _dedupe в _all_names),
                 # чтобы гео-подсказка из «мёртвого» дубля не терялась.
@@ -111,7 +112,7 @@ def build_profiles(
                     all_names = [p.get("name") or ""]
                 all_names = [str(n).lower() for n in all_names if n]
 
-                # Ищем целые слова/флаги, а не подстроки. 
+                # Ищем целые слова/флаги, а не подстроки.
                 # Иначе "US" совпадает с "Australia", "Belarus", "Cyprus" и т.д.
                 # Для флагов emoji оставляем прямое вхождение.
                 def _has_geo_match(name: str) -> bool:
@@ -128,11 +129,10 @@ def build_profiles(
                             if geo in name:
                                 return True
                     return False
-                
+
                 if any(_has_geo_match(n) for n in all_names):
                     excluded_by_geo += 1
                     continue
-
                 # Гео-детект по IP: если _country_code известен и совпадает
                 # с ISO-кодом из exclude_geo — исключаем. Закрывает
                 # «скрытых американцев» с нейтральными именами.
@@ -145,7 +145,6 @@ def build_profiles(
                 continue
             if p.get("_speed_mbps", 0) < profile_min_speed:
                 continue
-
             # Порог задержки до сервиса: свой для каждого типа прокси,
             # если задан в thresholds_by_type, иначе — глобальный.
             ptype = p.get("type") or ""
@@ -163,22 +162,24 @@ def build_profiles(
                 if too_slow:
                     excluded_by_latency += 1
                     continue
-
             if exclude_patterns:
                 haystack = f"{p.get('name') or ''} {p.get('server') or ''}".lower()
                 if any(pat in haystack for pat in exclude_patterns):
                     excluded_by_pattern += 1
                     continue
+            # Hold-фильтр: сервер прошёл всё, но не удержал соединение.
+            if require_hold and not p.get("_hold_ok"):
+                excluded_by_hold += 1
+                continue
             selected.append(p)
-
         result[path] = selected
-
+        if not verbose:
+            continue
         sources: dict[str, int] = {}
         for p in selected:
             s = p.get("_source") or "unknown"
             sources[s] = sources.get(s, 0) + 1
         source_str = ", ".join(f"{k}={v}" for k, v in sources.items())
-        
         # Восстанавливаем строку с исключениями
         excluded_str = ""
         if excluded_by_pattern:
@@ -189,14 +190,16 @@ def build_profiles(
             excluded_str += f", исключено по задержке: {excluded_by_latency}"
         if excluded_by_geo:
             excluded_str += f", исключено по гео: {excluded_by_geo}"
-
+        if excluded_by_hold:
+            excluded_str += f", исключено по hold: {excluded_by_hold}"
         logger.info(
             f"Профиль '{path}' ({'+'.join(required)}) "
             f"min_speed={profile_min_speed:g}"
             f"{' +РФ' if allow_russian else ''}: "
             f"{len(selected)} серверов [{source_str}]{excluded_str}"
         )
-
+    if not verbose:
+        return result
     # Источники, не давшие ни одного сервера ни в один профиль.
     all_sources: set[str] = set()
     for p in proxies:

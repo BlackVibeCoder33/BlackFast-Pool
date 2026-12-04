@@ -25,6 +25,7 @@ from core.cache import (
     update_after_run,
 )
 from core.cdn_filter import filter_fake_speeds
+from core.hold_test import hold_test_all
 from core.cache import load_name_registry, save_name_registry
 from core.filter_rank import apply_brand_names
 from core.geoip import lookup_countries
@@ -265,6 +266,34 @@ async def run_core_pipeline(
     min_speed = config["thresholds"]["min_speed_mbps"]
     profiles = config.get("subscription_profiles", [])
     result = PipelineResult()
+    # HOLD-ТЕСТ: отбираем кандидатов (всех, кто прошёл хоть один профиль)
+    # и проверяем, держат ли они соединение. Метрики _hold_* ставятся
+    # in-place, поэтому второй проход build_profiles их уже видит.
+    hold_cfg = config.get("hold_test", {}) or {}
+    if profiles and bool(hold_cfg.get("enabled", False)):
+        pre_selections = build_profiles(
+            speed_results,
+            profiles,
+            min_speed,
+            max_service_latency_ms=config["thresholds"].get("max_service_latency_ms"),
+            thresholds_by_type=config.get("thresholds_by_type", {}),
+            verbose=False,
+        )
+        seen_keys: set[tuple] = set()
+        hold_candidates: list[dict[str, Any]] = []
+        for sel in pre_selections.values():
+            for p in sel:
+                k = (p.get("server"), p.get("port"), p.get("type"))
+                if k in seen_keys:
+                    continue
+                seen_keys.add(k)
+                hold_candidates.append(p)
+        if hold_candidates:
+            await hold_test_all(
+                hold_candidates, config["services"], hcfg=hold_cfg
+            )
+        else:
+            logger.info("[hold] кандидатов нет — пропуск")
     naming_cfg = config.get("naming", {}) or {}
     brand_enabled = bool(naming_cfg.get("enabled", False))
     brand_prefix = str(naming_cfg.get("prefix", "BVC33"))
