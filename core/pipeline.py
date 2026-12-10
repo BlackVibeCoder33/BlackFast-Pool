@@ -1,4 +1,5 @@
 # core/pipeline.py
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -43,6 +44,172 @@ class PipelineResult:
     total_fetched: int = 0
     total_tcp_alive: int = 0
     total_speed_passed: int = 0
+
+
+def _log_compact_metrics(
+    checked: list[dict[str, Any]],
+    relevant: list[dict[str, Any]],
+    speed_results: list[dict[str, Any]],
+    proxies_all: list[dict[str, Any]] | None = None,
+    alive: list[dict[str, Any]] | None = None,
+) -> None:
+    """Компактные метрики для analyze_logs.py ([metrics] JSON).
+    Только логируется, на фильтрацию не влияет.
+    """
+    try:
+        from collections import Counter
+        from core.cdn_filter import _is_cdn_ip
+
+        def _svc_ok(p: dict[str, Any]) -> bool:
+            return any(v.get("ok") for v in (p.get("_services") or {}).values())
+
+        def _fast(p: dict[str, Any]) -> bool:
+            return float(p.get("_speed_mbps", 0) or 0) > 0
+
+        def _reality(p: dict[str, Any]) -> bool:
+            return bool((p.get("reality-opts") or {}).get("public-key"))
+
+        def _cf(p: dict[str, Any]) -> bool:
+            return _is_cdn_ip(str(p.get("server") or ""))
+
+        def _agg(key_fn) -> list[dict[str, Any]]:
+            tested: Counter = Counter()
+            passed: Counter = Counter()
+            fast: Counter = Counter()
+            for p in checked:
+                k = str(key_fn(p))
+                tested[k] += 1
+                if _svc_ok(p):
+                    passed[k] += 1
+            for p in speed_results:
+                if _fast(p):
+                    fast[str(key_fn(p))] += 1
+            rows: list[dict[str, Any]] = []
+            for k in sorted(
+                tested,
+                key=lambda x: (-fast.get(x, 0), -passed.get(x, 0), x),
+            ):
+                t = tested[k]
+                s = passed.get(k, 0)
+                rows.append(
+                    {
+                        "key": k,
+                        "tested": t,
+                        "svc": s,
+                        "svc_pct": round(100.0 * s / t, 1) if t else 0.0,
+                        "speed": fast.get(k, 0),
+                    }
+                )
+            return rows
+
+        def _flag_rows() -> list[dict[str, Any]]:
+            flags = {
+                "reality": _reality,
+                "no_reality": lambda p: not _reality(p),
+                "cf_ip": _cf,
+                "non_cf": lambda p: not _cf(p),
+                "vmess_cf": lambda p: str(p.get("type") or "") == "vmess" and _cf(p),
+                "vmess_noncf": lambda p: str(p.get("type") or "") == "vmess" and not _cf(p),
+                "hysteria2": lambda p: str(p.get("type") or "") == "hysteria2",
+            }
+            rows: list[dict[str, Any]] = []
+            for name, pred in flags.items():
+                t = sum(1 for p in checked if pred(p))
+                if not t:
+                    continue
+                s = sum(1 for p in checked if pred(p) and _svc_ok(p))
+                f = sum(1 for p in speed_results if pred(p) and _fast(p))
+                rows.append(
+                    {
+                        "key": name,
+                        "tested": t,
+                        "svc": s,
+                        "svc_pct": round(100.0 * s / t, 1) if t else 0.0,
+                        "speed": f,
+                    }
+                )
+            return rows
+
+        def _survival(items: list[dict[str, Any]]) -> dict[str, Any]:
+            return {
+                "n": len(items),
+                "reality": sum(1 for p in items if _reality(p)),
+                "cf_ip": sum(1 for p in items if _cf(p)),
+                "types": dict(Counter(str(p.get("type") or "?") for p in items)),
+            }
+
+        def _src_counts(
+            items: list[dict[str, Any]],
+            pred=None,
+        ) -> Counter:
+            c: Counter = Counter()
+            for p in items:
+                if pred is None or pred(p):
+                    c[str(p.get("_source") or "?")] += 1
+            return c
+
+        unique_c = _src_counts(proxies_all or [])
+        tcp_c = _src_counts(alive or [])
+        tested_c = _src_counts(checked)
+        svc_c = _src_counts(checked, _svc_ok)
+        speed_c = _src_counts(speed_results, _fast)
+        source_names = sorted(
+            set(unique_c) | set(tcp_c) | set(tested_c) | set(svc_c) | set(speed_c)
+        )
+        source_funnel = {
+            s: {
+                "unique": unique_c.get(s, 0),
+                "tcp": tcp_c.get(s, 0),
+                "tested": tested_c.get(s, 0),
+                "svc": svc_c.get(s, 0),
+                "speed": speed_c.get(s, 0),
+            }
+            for s in source_names
+        }
+
+        winners: list[dict[str, Any]] = []
+        fast_sorted = sorted(
+            [p for p in speed_results if _fast(p)],
+            key=lambda p: float(p.get("_speed_mbps", 0) or 0),
+            reverse=True,
+        )
+        for i, p in enumerate(fast_sorted[:150], 1):
+            winners.append(
+                {
+                    "rank": i,
+                    "type": str(p.get("type") or "?"),
+                    "country": str(p.get("_country_code") or "??").upper(),
+                    "source": str(p.get("_source") or "?"),
+                    "speed": round(float(p.get("_speed_mbps", 0) or 0), 2),
+                    "ping": round(float(p.get("_tcp_ping_ms", 0) or 0), 1),
+                    "reality": _reality(p),
+                    "cf": _cf(p),
+                    "addr": f"{p.get('server') or '?'}:{p.get('port') or '?'}",
+                    "name": str(p.get("name") or "")
+                    .replace("|", "/")
+                    .replace("\n", " ")[:60],
+                }
+            )
+
+        payload = {
+            "survival": {
+                "svc-tested": _survival(checked),
+                "svc-pass": _survival(relevant),
+            },
+            "yield": {
+                "type": _agg(lambda p: p.get("type") or "?"),
+                "source": _agg(lambda p: p.get("_source") or "?"),
+                "flag": _flag_rows(),
+            },
+            "source_funnel": source_funnel,
+            "winners": winners,
+        }
+        logger.info(
+            "[metrics] "
+            + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        )
+    except Exception as e:
+        logger.warning(f"[metrics] не удалось собрать compact-метрики: {e}")
 
 def _log_survival_breakdown(proxies: list[dict[str, Any]], label: str) -> None:
     """Диагностика выживаемости за ТСПУ: Reality vs остальные, CF-IP, типы.
@@ -156,6 +323,21 @@ async def run_core_pipeline(
             float(cache_cfg.get("ban_duration_hours", 2)),
         )
         logger.info(f"[cache] alive: {alive_before} → {len(alive)}")
+    # CF-IP отсекаем ДО service-check: за 3 прогона 1528 тестов дали
+    # 1 рабочий сервер. Экономим ~6-7 минут на этапе сервисов.
+    cdn_pre_cfg = config.get("cdn_filter", {}) or {}
+    if bool(cdn_pre_cfg.get("exclude_all_cf", False)):
+        from core.cdn_filter import _is_cdn_ip
+        alive_before_cf = len(alive)
+        alive = [
+            p for p in alive
+            if not _is_cdn_ip(str(p.get("server") or ""))
+        ]
+        removed_pre = alive_before_cf - len(alive)
+        logger.info(
+            f"[cdn-pre] убрано {removed_pre} CF-IP до service-check "
+            f"(осталось {len(alive)})"
+        )
     checked = await service_check_all(
         alive,
         config["services"],
@@ -218,6 +400,13 @@ async def run_core_pipeline(
         )
     ru_after_speed = sum(1 for p in speed_results if p.get("_is_russian"))
     logger.info(f"[3] РФ-серверов после speed-test: {ru_after_speed}")
+    _log_compact_metrics(
+        checked,
+        relevant,
+        speed_results,
+        proxies_all=proxies_all,
+        alive=alive,
+    )
     _log_source_yield(checked, speed_results)
     if speed_results:
         from collections import Counter as _Counter

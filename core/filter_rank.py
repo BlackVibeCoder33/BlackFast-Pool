@@ -94,16 +94,30 @@ def build_profiles(
         exclude_geo_iso = {
             g.upper() for g in exclude_geo if len(g) == 2 and g.isalpha()
         }
+        # Путь А: белая фильтрация по типу протокола на уровне профиля.
+        # Если include_types не задан — фильтр не применяется.
+        include_types = {
+            str(t).strip().lower()
+            for t in (profile.get("include_types") or [])
+            if t
+        }
         selected: list[dict[str, Any]] = []
         excluded_by_pattern = 0
         excluded_russian = 0
         excluded_by_latency = 0
         excluded_by_geo = 0
+        excluded_by_type = 0
         excluded_by_hold = 0
         for p in proxies:
             if p.get("_is_russian") and not allow_russian:
                 excluded_russian += 1
                 continue
+            # Путь А: в профилях с include_types пропускаем все остальные протоколы.
+            if include_types:
+                ptype = str(p.get("type") or "").strip().lower()
+                if ptype not in include_types:
+                    excluded_by_type += 1
+                    continue
             if exclude_geo:
                 # Собираем все имена дублей (их сохраняет _dedupe в _all_names),
                 # чтобы гео-подсказка из «мёртвого» дубля не терялась.
@@ -190,8 +204,8 @@ def build_profiles(
             excluded_str += f", исключено по задержке: {excluded_by_latency}"
         if excluded_by_geo:
             excluded_str += f", исключено по гео: {excluded_by_geo}"
-        if excluded_by_hold:
-            excluded_str += f", исключено по hold: {excluded_by_hold}"
+        if excluded_by_type:
+            excluded_str += f", исключено по типу (include_types={sorted(include_types)}): {excluded_by_type}"
         logger.info(
             f"Профиль '{path}' ({'+'.join(required)}) "
             f"min_speed={profile_min_speed:g}"
