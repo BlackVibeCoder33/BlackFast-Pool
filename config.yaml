@@ -6,21 +6,25 @@ subscriptions:
   # --- KIZYAK ---
   - name: "kizyak-beta7"
     url: "https://raw.githubusercontent.com/Maskkost93/kizyak-vpn-4.0/main/kizyakbeta7.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
 
   # --- HIZTIN (только эффективные) ---
   - name: "hiztin-1"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/1.txt"
     enabled: true
+
   - name: "hiztin-3"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/3.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
+
   - name: "hiztin-5"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/5.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
+
   - name: "hiztin-6"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/6.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
+
   - name: "hiztin-22"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/22.txt"
     enabled: true
@@ -29,6 +33,7 @@ subscriptions:
   - name: "flat-black"
     url: "https://github.com/FLAT447/v2ray-lists/raw/refs/heads/main/BLACK_FULL.txt"
     enabled: true
+
   - name: "flat-white"
     url: "https://github.com/FLAT447/v2ray-lists/raw/refs/heads/main/WHITE_FULL.txt"
     enabled: true
@@ -36,7 +41,15 @@ subscriptions:
   # --- AVIAMASTERS ---
   - name: "aviamasters-all"
     url: "https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/all_configs.txt"
-    enabled: false  # 71% времени прогона, 0 в stable (04.12 19:07 и 23:02)
+    enabled: true
+
+  - name: "aviamasters-verified"
+    url: "https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/verified_configs.txt"
+    enabled: false  # паразит aviamasters-all, 0 уникальных
+
+  - name: "aviamasters-ru"
+    url: "https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/ru_configs.txt"
+    enabled: false  # паразит, 0 скорости ×5
 
   # --- WLUNLOCKER (только vpn2) ---
   - name: "wlunlocker-vpn2"
@@ -47,6 +60,7 @@ subscriptions:
   - name: "aetrisvpn-blacklist"
     url: "https://raw.githubusercontent.com/flaafix/AetrisVPN-black-list/refs/heads/main/configs.txt"
     enabled: true
+
   - name: "v2rayroot-ss"
     url: "https://raw.githubusercontent.com/V2RayRoot/V2RayConfig/refs/heads/main/Config/shadowsocks.txt"
     enabled: false  # только ss, а ss в exclude_types — чистая потеря времени
@@ -54,7 +68,7 @@ subscriptions:
   # --- HAMEDCODE ---
   - name: "hamedcode-vless"
     url: "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/vless.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 прогонов, 300+ TCP-тестов впустую
 
   # --- ВОЛНА 1: новые источники (проверены analyze_sources 02.12) ---
   - name: "solispirit-all"
@@ -79,7 +93,7 @@ subscriptions:
 
   - name: "ermaozi-v2ray"
     url: "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt"
-    enabled: true
+    enabled: false  # паразит, 0 скорости ×5 (ermaozi-clash остаётся)
 
   # --- ВОЛНА 2: все проверенные источники (analyze_sources 02.12 20:22) ---
   - name: "hiztin-2"
@@ -92,11 +106,11 @@ subscriptions:
 
   - name: "hiztin-13"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/13.txt"
-    enabled: true
+    enabled: false  # 0 уникальных, 0 скорости ×5
 
   - name: "hiztin-14"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/14.txt"
-    enabled: true
+    enabled: false  # 0 уникальных, 0 скорости ×5
 
   - name: "hiztin-17"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/17.txt"
@@ -104,7 +118,7 @@ subscriptions:
 
   - name: "hiztin-21"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/21.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
 
   - name: "hiztin-25"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/25.txt"
@@ -136,7 +150,7 @@ subscriptions:
 
   - name: "roosterkid-v2ray"
     url: "https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
 
   - name: "itsyebekhe-psg-mix"
     url: "https://raw.githubusercontent.com/itsyebekhe/PSG/main/subscriptions/xray/mix"
@@ -152,7 +166,7 @@ subscriptions:
 
   - name: "dream4network-reality"
     url: "https://raw.githubusercontent.com/dream4network/telegram-configs-collector/main/protocols/reality"
-    enabled: true
+    enabled: false  # 0 TCP-живых, 0 скорости ×5
 
   - name: "luxxuria-speed"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/speed_tested.txt"
@@ -164,7 +178,7 @@ subscriptions:
 
   - name: "vxiaov-links"
     url: "https://raw.githubusercontent.com/vxiaov/free_proxies/refs/heads/main/links.txt"
-    enabled: true
+    enabled: false  # 0 скорости ×5 (днём и ночью)
 
   # leon406 — самый крупный (19952), поставлен последним: дедуп отдаёт
   # сервер первому источнику в списке, так увидим его чистый довесок.
@@ -175,39 +189,39 @@ subscriptions:
   # --- ВОЛНА 3: соседи чемпионов (по repo_files.txt 03.12) ---
   - name: "igareck-ss-weak-dpi"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS_WEAK_DPI_RUS.txt"
-    enabled: true
+    enabled: false  # 0 серверов после парсинга (формат не распознаётся) — 09.12
 
   - name: "igareck-ss-all-raw"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS%2BAll_RUS.txt"
-    enabled: true
+    enabled: false  # дубль igareck-SS-All, 0 скорости ×5
 
   - name: "igareck-ss-all-proxies"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Export/Clash/PROXIES_ONLY/BLACK_SS%2BAll_RUS_clash_proxies.yaml"
-    enabled: true
+    enabled: false  # дубль igareck-SS-All, 0 скорости ×5
 
   - name: "igareck-vless-mobile-pc"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Export/v2rayN_PC/BLACK_VLESS_RUS_mobile_v2rayN.txt"
-    enabled: true
+    enabled: false  # 0 уникальных, 0 скорости ×5
 
   - name: "igareck-cidr-checked"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt"
-    enabled: true
+    enabled: false  # паразит igareck-bitbucket-cidr-all, 0 скорости ×5
 
   - name: "igareck-sni-all"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt"
-    enabled: true
+    enabled: false  # 0 серверов после парсинга — 09.12
 
   - name: "wlunlocker-vpn1"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/blacklist_vpn1.txt"
-    enabled: true
+    enabled: false  # паразит, 0 скорости ×5 (wlunlocker-vpn2 остаётся)
 
   - name: "flat-black-lte"
     url: "https://raw.githubusercontent.com/FLAT447/v2ray-lists/main/BLACK_LTE.txt"
-    enabled: true
+    enabled: false  # дубль flat-black, 0 скорости ×5
 
   - name: "flat-white-lite"
     url: "https://raw.githubusercontent.com/FLAT447/v2ray-lists/main/WHITE_LITE.txt"
-    enabled: true
+    enabled: false  # дубль flat-white, 0 скорости ×5
 
   - name: "luxxuria-ping"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/main/ping_tested.txt"
@@ -215,12 +229,12 @@ subscriptions:
 
   - name: "luxxuria-nonru"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/main/non_ru.txt"
-    enabled: true
+    enabled: false  # паразит luxxuria-speed/ping, 0 скорости ×5
 
   # --- ВОЛНА 3: дневные бойцы (из repo_files чемпионов) ---
   - name: "igareck-vless-mobile"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_VLESS_RUS_mobile.txt"
-    enabled: true
+    enabled: false  # паразит igareck-VLESS-mobile, 0 скорости ×5
 
   - name: "igareck-cidr-checked"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-CIDR-RU-checked.txt"
@@ -228,7 +242,7 @@ subscriptions:
 
   - name: "wlunlocker-sni-ru"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/white_sni_ru.txt"
-    enabled: true
+    enabled: false  # 0 серверов после парсинга — 09.12
 
   - name: "luxxuria-nonru"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/non_ru.txt"
@@ -238,10 +252,10 @@ subscriptions:
     url: "https://github.com/FLAT447/v2ray-lists/raw/refs/heads/main/WHITE_LITE.txt"
     enabled: false  # дубль: тот же файл уже есть в волне «соседи чемпионов»
 
-  # --- Reality-список: Reality выживает в 7 раз лучше обычного vless ---
+  # --- Reality-список ---
   - name: "igareck-reality-mobile"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
-    enabled: true
+    enabled: false  # дубль igareck-bitbucket-cidr-all, 0 скорости ×5
 
 thresholds:
   max_ping_ms: 900
@@ -254,17 +268,16 @@ thresholds_by_type:
   hysteria2:
     max_service_latency_ms: 3000
 
-# Один сервер = один client-fingerprint. Ключ дедупа — 
-# type:server:port:auth:cipher (без fp). При коллизии выбирается 
-# лучший fp по приоритету: chrome > safari > firefox > ios > edge > 
-# android > 360 > qq > random. Значение 1 = expand_representatives 
+# Один сервер = один client-fingerprint. Ключ дедупа —
+# type:server:port:auth:cipher (без fp). При коллизии выбирается
+# лучший fp по приоритету: chrome > safari > firefox > ios > edge >
+# android > 360 > qq > random. Значение 1 = expand_representatives
 # не размножает записи.
 dedupe:
   max_fp_variants: 1
 
-# Типы прокси, которые НЕ попадают в подписки вообще (отсеиваются 
+# Типы прокси, которые НЕ попадают в подписки вообще (отсеиваются
 # после парсинга, до TCP/service/speed-тестов — экономит время прогона).
-# ss — Shadowsocks: нет uTLS-fp, через DPI МТС/Йота нестабилен.
 exclude_types:
   - "ss"
   - "trojan"
@@ -281,7 +294,7 @@ anti_dpi:
   enabled: true
   fragment: true
   fragment_fallback_delay: "500ms"
-  record_fragment: true    
+  record_fragment: true
 
 cdn_filter:
   exclude_all_cf: false
@@ -298,6 +311,7 @@ subscription_profiles:
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+YT+IG"
     path: "tg-yt-ig"
     filename: "Global-BlackFast-TG-YT-IG.yaml"
@@ -307,10 +321,10 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 12
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+YT+IG+ChatGPT"
     path: "tg-yt-ig-chatgpt"
     filename: "Global-BlackFast-TG-YT-IG-ChatGPT.yaml"
@@ -321,6 +335,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 12
+
   - name: "BlackFast FlashScore"
     path: "flashscore"
     filename: "Global-BlackFast-FlashScore.yaml"
@@ -329,10 +344,10 @@ subscription_profiles:
       - flashscore
     min_speed_mbps: 12
     allow_russian: true
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+YT LS"
     path: "tg-yt-ls"
     filename: "Global-BlackFast-TG-YT-LS.yaml"
@@ -341,10 +356,10 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 1
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+YT+IG LS"
     path: "tg-yt-ig-ls"
     filename: "Global-BlackFast-TG-YT-IG-LS.yaml"
@@ -354,10 +369,10 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 1
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+YT+IG+ChatGPT LS"
     path: "tg-yt-ig-chatgpt-ls"
     filename: "Global-BlackFast-TG-YT-IG-ChatGPT-LS.yaml"
@@ -368,6 +383,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 1
+
   - name: "BlackFast FlashScore LS"
     path: "flashscore-ls"
     filename: "Global-BlackFast-FlashScore-LS.yaml"
@@ -376,10 +392,10 @@ subscription_profiles:
       - flashscore
     min_speed_mbps: 1
     allow_russian: true
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast High-Speed"
     path: "high-speed"
     filename: "Global-BlackFast-High-Speed.yaml"
@@ -388,10 +404,10 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 28
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast High-Speed IG"
     path: "high-speed-ig"
     filename: "Global-BlackFast-High-Speed-IG.yaml"
@@ -401,10 +417,10 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 28
-
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast High-Speed ChatGPT"
     path: "high-speed-chatgpt"
     filename: "Global-BlackFast-High-Speed-ChatGPT.yaml"
@@ -415,6 +431,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 28
+
   - name: "BlackFast TG+FlashScore HS"
     path: "tg-flashscore-hs"
     filename: "Global-BlackFast-TG-FlashScore-HS.yaml"
@@ -427,6 +444,7 @@ subscription_profiles:
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+FlashScore"
     path: "tg-flashscore"
     filename: "Global-BlackFast-TG-FlashScore.yaml"
@@ -439,6 +457,7 @@ subscription_profiles:
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
+
   - name: "BlackFast TG+FlashScore LS"
     path: "tg-flashscore-ls"
     filename: "Global-BlackFast-TG-FlashScore-LS.yaml"
@@ -453,8 +472,6 @@ subscription_profiles:
       - "fastervpn"
 
   # --- ДНЕВНОЙ ПРОФИЛЬ (пик ТСПУ) ---
-  # Приоритет: CF-фронты + vmess, без hy2 (мёртв днём),
-  # сниженный min_speed (5 вместо 12).
   - name: "BlackFast Daytime"
     path: "daytime"
     filename: "Global-BlackFast-Daytime.yaml"
@@ -467,8 +484,6 @@ subscription_profiles:
       - "fastervpn"
 
   # --- ДНЕВНОЙ IG (для пика ТСПУ) ---
-  # Требует только telegram (youtube+instagram днём часто отваливаются).
-  # Использовать ВМЕСТО tg-yt-ig когда основная подписка пуста.
   - name: "BlackFast Daytime IG"
     path: "daytime-ig"
     filename: "Global-BlackFast-Daytime-IG.yaml"
@@ -478,9 +493,8 @@ subscription_profiles:
     min_speed_mbps: 1
     exclude_name_contains:
       - "deep-links.com"
-      - "fastervpn"      
+      - "fastervpn"
 
-# Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
   # --- STABLE: только те, кто ДЕРЖАЛ соединение 3 минуты ---
   - name: "BlackFast Stable"
     path: "stable"
@@ -509,6 +523,9 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
+  # vmess-champion удалён: vmess проходил сервис, но 0 скорости в двух прогонах 09.12.
+
+# Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
 udp_types:
   - "hysteria2"
 
@@ -566,9 +583,8 @@ speed_test:
   concurrent_pc: 4
   concurrent_github: 8
   test_urls:
-    - "https://dl.google.com/android/repository/platform-28_r06.zip"
-    - "https://speed.cloudflare.com/__down?bytes=10000000"
-    - "https://speed.cloudflare.com/__down?bytes=25000000"
+    - "https://cachefly.cachefly.net/10mb.test"
+    - "https://proof.ovh.net/files/10Mb.dat"
   timeout_seconds: 35
   retest_count: 2
   retest_pause_seconds: 2
