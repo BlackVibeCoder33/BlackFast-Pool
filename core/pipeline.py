@@ -27,7 +27,7 @@ from core.cache import (
 )
 from core.cdn_filter import filter_fake_speeds
 from core.hold_test import hold_test_all
-from core.cache import load_name_registry, save_name_registry
+# Реестр имён больше не используется: нумерация по рангу в текущем прогоне.
 from core.filter_rank import apply_brand_names
 from core.geoip import lookup_countries
 from core.service_check import get_service_concurrent, service_check_all
@@ -486,14 +486,10 @@ async def run_core_pipeline(
     naming_cfg = config.get("naming", {}) or {}
     brand_enabled = bool(naming_cfg.get("enabled", False))
     brand_prefix = str(naming_cfg.get("prefix", "BVC33"))
-    registry_path = base_dir() / str(
-        naming_cfg.get("registry_file", "out/name_registry.json")
-    )
-    name_registry = load_name_registry(registry_path) if brand_enabled else {}
     if brand_enabled:
         logger.info(
-            f"[naming] бренд='{brand_prefix}', в реестре "
-            f"{len(name_registry.get('servers', {}))} серверов"
+            f"[naming] бренд='{brand_prefix}', "
+            f"нумерация по рангу скорости внутри страны (без реестра)"
         )
     if profiles:
         selections = build_profiles(
@@ -515,12 +511,10 @@ async def run_core_pipeline(
             expanded_tcp = expand_representatives(
                 selected_tcp, tcp_map, max_fp_variants=max_fp_variants
             )
-            base_list = list(expanded_tcp) + list(selected_hy2)
+            base_list = sort_by_speed(list(expanded_tcp) + list(selected_hy2))
             if brand_enabled:
-                base_list = apply_brand_names(
-                    base_list, name_registry, prefix=brand_prefix
-                )
-            final_list = sort_by_speed(ensure_unique_names(base_list))
+                base_list = apply_brand_names(base_list, prefix=brand_prefix)
+            final_list = ensure_unique_names(base_list)
             if not final_list:
                 logger.warning(f"[profiles] '{path}' пуст — пропуск")
                 continue
@@ -540,12 +534,7 @@ async def run_core_pipeline(
                     result.hiddify_subscriptions[path] = hiddify_b64
                     logger.info(f"[hiddify] '{path}': {len(final_list)} записей")
             logger.info(f"[profiles] '{path}': {len(final_list)} записей (уникальных {len(selected)})")
-    if brand_enabled:
-        save_name_registry(registry_path, name_registry)
-        logger.info(
-            f"[naming] реестр сохранён: "
-            f"{len(name_registry.get('servers', {}))} серверов"
-        )
+    # Реестр имён не сохраняется: номера = ранг в текущем прогоне.
     elapsed = time.time() - t_start
     russian_passed = [p for p in speed_results if p.get("_is_russian")]
     logger.info(f"[4] Pipeline завершён за {elapsed:.0f} с. РФ прошли speed-test: {len(russian_passed)}")

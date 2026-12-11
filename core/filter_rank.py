@@ -329,32 +329,22 @@ def _brand_country(code: str) -> str:
 
 def apply_brand_names(
     proxies: list[dict[str, Any]],
-    registry: dict[str, Any],
     prefix: str = "BVC33",
 ) -> list[dict[str, Any]]:
     """Имена вида 'BVC33 | 🇳🇱 NED 001 | 28.52 Mb/s'.
 
-    Номер закрепляется за server:port навсегда (реестр между прогонами).
-    Страна берётся из GeoIP при первом появлении и фиксируется.
-    Флаг-эмодзи считается из ISO-кода (_country_code) каждый раз заново.
-    Скорость — из последнего замера. Модифицирует список in-place.
+    Номер = ранг сервера внутри страны в ТЕКУЩЕМ прогоне.
+    Список должен быть уже отсортирован по скорости (sort_by_speed),
+    тогда USA 001 — самый быстрый сервер США в этой подписке.
+    Реестр между прогонами не используется: номера не растут за историю.
+    Страна берётся из GeoIP (_country_code); если не определена — UNK.
+    Модифицирует список in-place.
     """
-    import time as _time
-    servers = registry.setdefault("servers", {})
-    counters = registry.setdefault("counters", {})
-    now = _time.time()
+    counters: dict[str, int] = {}
     for p in proxies:
-        key = f"{p.get('server') or '?'}:{p.get('port') or '?'}"
-        entry = servers.get(key)
-        if not isinstance(entry, dict):
-            code = _brand_country(str(p.get("_country_code") or ""))
-            num = int(counters.get(code, 0)) + 1
-            counters[code] = num
-            entry = {"code": code, "num": num}
-            servers[key] = entry
-        entry["last_seen"] = now
-        code = str(entry.get("code") or "UNK")
-        num = int(entry.get("num") or 0)
+        code = _brand_country(str(p.get("_country_code") or ""))
+        num = counters.get(code, 0) + 1
+        counters[code] = num
         speed = float(p.get("_speed_mbps", 0) or 0)
         flag = _code_to_flag(str(p.get("_country_code") or ""))
         label = f"{flag} {code}" if flag else code
