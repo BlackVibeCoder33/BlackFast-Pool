@@ -54,7 +54,7 @@ subscriptions:
   # --- WLUNLOCKER (только vpn2) ---
   - name: "wlunlocker-vpn2"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/blacklist_vpn2.txt"
-    enabled: true
+    enabled: false  # 701 TCP-тест → 1 speed за 17 прогонов
 
   # --- AETRISVPN / V2RAYROOT ---
   - name: "aetrisvpn-blacklist"
@@ -70,10 +70,10 @@ subscriptions:
     url: "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/vless.txt"
     enabled: false  # 0 скорости ×5 прогонов, 300+ TCP-тестов впустую
 
-  # --- ВОЛНА 1: новые источники (проверены analyze_sources 02.12) ---
+  # --- ВОЛНА 1: новые источники ---
   - name: "solispirit-all"
     url: "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/refs/heads/main/all_configs.txt"
-    enabled: false  # 0 из 1154 (22:00), 1 из 1154 (20:22) — не окупает 5 мин
+    enabled: false  # низкая отдача, не окупает время прогона
 
   - name: "anaer-clash"
     url: "https://anaer.github.io/Sub/clash.yaml"
@@ -89,13 +89,13 @@ subscriptions:
 
   - name: "ermaozi-clash"
     url: "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/clash.yml"
-    enabled: true
+    enabled: false  # 225 TCP-тест → 1 speed за 17 прогонов
 
   - name: "ermaozi-v2ray"
     url: "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt"
     enabled: false  # паразит, 0 скорости ×5 (ermaozi-clash остаётся)
 
-  # --- ВОЛНА 2: все проверенные источники (analyze_sources 02.12 20:22) ---
+  # --- ВОЛНА 2: все проверенные источники ---
   - name: "hiztin-2"
     url: "https://raw.githubusercontent.com/hiztin/VLESS-PO-GRIBI/main/deploy/subscriptions/2.txt"
     enabled: false  # 0 из ~42 в 4 прогонах
@@ -134,7 +134,7 @@ subscriptions:
 
   - name: "igareck-SS-All"
     url: "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Export/Clash/RU_DIRECT/BLACK_SS%2BAll_RUS_clash_rudirect.yaml"
-    enabled: true
+    enabled: false  # 0 speed во всех metrics-прогонах день+ночь; hy2-семейство покрыто whoahaow
 
   - name: "igareck-bitbucket-cidr-all"
     url: "https://bitbucket.org/igareck/vpn-configs-for-russia/raw/main/WHITE-CIDR-RU-all.txt"
@@ -180,16 +180,16 @@ subscriptions:
     url: "https://raw.githubusercontent.com/vxiaov/free_proxies/refs/heads/main/links.txt"
     enabled: false  # 0 скорости ×5 (днём и ночью)
 
-  # leon406 — самый крупный (19952), поставлен последним: дедуп отдаёт
-  # сервер первому источнику в списке, так увидим его чистый довесок.
+  # Крупный агрегатор; стоит последним — дедуп отдаёт
+  # сервер первому источнику в списке.
   - name: "leon406-vless"
     url: "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/vless"
-    enabled: false  # 0 из 11883 (02.12 22:00) — 73% времени прогона впустую
+    enabled: false  # 0 из 11883 — 73% времени прогона впустую
 
-  # --- ВОЛНА 3: соседи чемпионов (по repo_files.txt 03.12) ---
+  # --- ВОЛНА 3: соседи чемпионов ---
   - name: "igareck-ss-weak-dpi"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS_WEAK_DPI_RUS.txt"
-    enabled: false  # 0 серверов после парсинга (формат не распознаётся) — 09.12
+    enabled: false  # 0 серверов после парсинга (формат не распознаётся)
 
   - name: "igareck-ss-all-raw"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS%2BAll_RUS.txt"
@@ -209,7 +209,7 @@ subscriptions:
 
   - name: "igareck-sni-all"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt"
-    enabled: false  # 0 серверов после парсинга — 09.12
+    enabled: false  # 0 серверов после парсинга
 
   - name: "wlunlocker-vpn1"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/blacklist_vpn1.txt"
@@ -231,7 +231,7 @@ subscriptions:
     url: "https://raw.githubusercontent.com/luxxuria/harvester/main/non_ru.txt"
     enabled: false  # паразит luxxuria-speed/ping, 0 скорости ×5
 
-  # --- ВОЛНА 3: дневные бойцы (из repo_files чемпионов) ---
+  # --- ВОЛНА 3: дневные бойцы ---
   - name: "igareck-vless-mobile"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/BLACK_VLESS_RUS_mobile.txt"
     enabled: false  # паразит igareck-VLESS-mobile, 0 скорости ×5
@@ -242,7 +242,7 @@ subscriptions:
 
   - name: "wlunlocker-sni-ru"
     url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/white_sni_ru.txt"
-    enabled: false  # 0 серверов после парсинга — 09.12
+    enabled: false  # 0 серверов после парсинга
 
   - name: "luxxuria-nonru"
     url: "https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/non_ru.txt"
@@ -257,7 +257,7 @@ subscriptions:
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
     enabled: false  # дубль igareck-bitbucket-cidr-all, 0 скорости ×5
 
-  # --- ВОЛНА 4: curated/self-tested (проверены analyze_sources 09.12) ---
+  # --- ВОЛНА 4: curated/self-tested ---
   - name: "whoahaow-rjsxrd-bypass-all"
     url: "https://raw.githubusercontent.com/whoahaow/rjsxrd/refs/heads/main/githubmirror/bypass/bypass-all.txt"
     enabled: true
@@ -306,6 +306,14 @@ anti_dpi:
 
 cdn_filter:
   exclude_all_cf: false
+
+deadlist:
+  enabled: true
+  file: "dead_nodes.json"
+  record_history: true
+  history_file: "out/probe_history.json"
+  min_tests: 4
+  subnet_threshold: 5
 
 subscription_profiles:
   - name: "BlackFast TG+YT"
@@ -479,7 +487,7 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
-  # --- ДНЕВНОЙ ПРОФИЛЬ (пик ТСПУ) ---
+  # --- ДНЕВНОЙ ПРОФИЛЬ (пик блокировок) ---
   - name: "BlackFast Daytime"
     path: "daytime"
     filename: "Global-BlackFast-Daytime.yaml"
@@ -491,7 +499,7 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
-  # --- ДНЕВНОЙ IG (для пика ТСПУ) ---
+  # --- ДНЕВНОЙ IG (для пика блокировок) ---
   - name: "BlackFast Daytime IG"
     path: "daytime-ig"
     filename: "Global-BlackFast-Daytime-IG.yaml"
@@ -531,7 +539,7 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
-  # vmess-champion удалён: vmess проходил сервис, но 0 скорости в двух прогонах 09.12.
+  # Профиль vmess-champion удалён: сервис проходит, реальной скорости нет.
 
 # Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
 udp_types:
