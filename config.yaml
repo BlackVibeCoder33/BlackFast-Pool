@@ -257,6 +257,15 @@ subscriptions:
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
     enabled: false  # дубль igareck-bitbucket-cidr-all, 0 скорости ×5
 
+  # --- ВОЛНА 4: curated/self-tested (проверены analyze_sources 09.12) ---
+  - name: "whoahaow-rjsxrd-bypass-all"
+    url: "https://raw.githubusercontent.com/whoahaow/rjsxrd/refs/heads/main/githubmirror/bypass/bypass-all.txt"
+    enabled: true
+
+  - name: "tourrty-droid-goida-mobile"
+    url: "https://gitlab.com/tourrty-droid/GoidaVpn/-/raw/main/data/GoiVpnMobile"
+    enabled: true
+
 thresholds:
   max_ping_ms: 900
   min_speed_mbps: 3
@@ -288,7 +297,6 @@ exclude_types:
 naming:
   enabled: true
   prefix: "BVC33"
-  registry_file: "out/name_registry.json"
 
 anti_dpi:
   enabled: true
