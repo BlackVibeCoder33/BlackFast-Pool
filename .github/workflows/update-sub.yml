@@ -30,30 +30,100 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Download sing-box
+      - name: Resolve sing-box version
+        id: sbver
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -uo pipefail
+          VER=""
+          for attempt in 1 2 3; do
+            VER=$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/SagerNet/sing-box/releases/latest \
+              | python -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null || true)
+            if [ -n "${VER}" ]; then break; fi
+            echo "API попытка ${attempt} не удалась, пауза 5с"
+            sleep 5
+          done
+          if [ -z "${VER}" ]; then
+            echo "API недоступен — беру тег из HTML-редиректа (без API)"
+            LOC=$(curl -fsSI https://github.com/SagerNet/sing-box/releases/latest \
+              | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}' | tail -1)
+            VER="${LOC##*/}"
+          fi
+          if [ -z "${VER}" ]; then
+            echo "Версию определить не удалось — надеемся на кэш бинарника"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${VER:-<none>}"
+
+      - name: Cache sing-box binary
+        id: sbcache
+        uses: actions/cache@v4
+        with:
+          path: bin/sing-box
+          key: singbox-linux-amd64-${{ steps.sbver.outputs.version || 'unknown' }}
+          restore-keys: |
+            singbox-linux-amd64-
+
+      - name: Ensure sing-box
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
           mkdir -p bin
-          ASSET_URL=$(curl -sL https://api.github.com/repos/SagerNet/sing-box/releases/latest \
-            | grep -oP '"browser_download_url":\s*"\K[^"]*linux-amd64\.tar\.gz(?=")' \
-            | head -1)
-          echo "Asset URL: ${ASSET_URL}"
-          if [ -z "${ASSET_URL}" ]; then
-            echo "ERROR: не удалось получить URL релиза sing-box"
+          if [ -x bin/sing-box ]; then
+            echo "sing-box взят из кэша — скачивание не нужно"
+            exit 0
+          fi
+          VER="${{ steps.sbver.outputs.version }}"
+          if [ -z "${VER}" ]; then
+            echo "ERROR: нет кэша и не удалось определить версию sing-box"
             exit 1
           fi
-          curl -fL -o singbox.tar.gz "${ASSET_URL}"
-          file singbox.tar.gz
+          NUM="${VER#v}"
+          URL="https://github.com/SagerNet/sing-box/releases/download/${VER}/sing-box-${NUM}-linux-amd64.tar.gz"
+          ok=0
+          for attempt in 1 2 3; do
+            echo "Попытка ${attempt}: ${URL}"
+            if curl -fL --retry 3 --retry-delay 5 -o singbox.tar.gz "${URL}" \
+               && tar -tzf singbox.tar.gz >/dev/null 2>&1; then
+              ok=1; break
+            fi
+            sleep 5
+          done
+          if [ "${ok}" != "1" ]; then
+            echo "Прямой URL не сработал — ищу ассет через API"
+            ALT=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              "https://api.github.com/repos/SagerNet/sing-box/releases/tags/${VER}" \
+              | python -c "import sys,json;a=json.load(sys.stdin).get('assets',[]);print(next((x['browser_download_url'] for x in a if x.get('name','').endswith('linux-amd64.tar.gz')),''))" 2>/dev/null || true)
+            if [ -n "${ALT}" ] && curl -fL --retry 3 -o singbox.tar.gz "${ALT}" \
+               && tar -tzf singbox.tar.gz >/dev/null 2>&1; then
+              ok=1
+            fi
+          fi
+          if [ "${ok}" != "1" ]; then
+            echo "ERROR: рабочий архив sing-box получить не удалось"
+            exit 1
+          fi
           tar -xzf singbox.tar.gz
-          SINGBOX_BIN=$(find . -type f -name "sing-box" | head -1)
-          echo "Found binary: ${SINGBOX_BIN}"
-          if [ -z "${SINGBOX_BIN}" ]; then
-            echo "ERROR: бинарник sing-box не найден после распаковки"
-            find . -type f | head -20
+          BIN=$(find . -type f -name "sing-box" -not -path "./bin/*" | head -1)
+          if [ -z "${BIN}" ]; then
+            echo "ERROR: бинарник не найден после распаковки"
+            find . -maxdepth 2 -type f | head -20
             exit 1
           fi
-          mv "${SINGBOX_BIN}" bin/sing-box
+          mv "${BIN}" bin/sing-box
           chmod +x bin/sing-box
           rm -rf singbox.tar.gz sing-box-*-linux-amd64*
+
+      - name: Verify sing-box
+        run: |
+          test -x bin/sing-box
+          bin/sing-box version
 
       - name: Restore cache
         uses: actions/cache@v4
@@ -61,6 +131,8 @@ jobs:
           path: |
             out/cache.json
             out/name_registry.json
+            out/geoip_cache.json
+            out/ru_cidrs.txt
           key: blackfast-cache-${{ github.run_id }}
           restore-keys: |
             blackfast-cache-
@@ -75,6 +147,8 @@ jobs:
           path: |
             out/cache.json
             out/name_registry.json
+            out/geoip_cache.json
+            out/ru_cidrs.txt
           key: blackfast-cache-${{ github.run_id }}
 
       - name: Upload subscription artifact
