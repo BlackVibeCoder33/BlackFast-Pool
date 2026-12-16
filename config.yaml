@@ -257,8 +257,40 @@ subscriptions:
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
     enabled: false  # дубль igareck-bitbucket-cidr-all, 0 скорости ×5
 
-  # --- ВОЛНА 4: curated/self-tested ---
-  - name: "whoahaow-rjsxrd-bypass-all"
+    --- ВОЛНА 5: кандидаты 14.12 (на проверку через analyze_sources) ---
+    name: "aiboboxx-v2rayfree"
+    url: "https://raw.githubusercontent.com/aiboboxx/v2rayfree/main/v2"
+    enabled: true
+    name: "freefq-free"
+    url: "https://raw.githubusercontent.com/freefq/free/main/v2"
+    enabled: true
+    name: "mfuu-v2ray"
+    url: "https://raw.githubusercontent.com/mfuu/v2ray/master/v2ray"
+    enabled: true
+    name: "mheidari98-mix"
+    url: "https://raw.githubusercontent.com/mheidari98/.proxy/main/mix"
+    enabled: true
+    name: "nirevil-vless"
+    url: "https://raw.githubusercontent.com/NiREvil/vless/main/sub/vless"
+    enabled: true
+    name: "soroushmirzaei-reality"
+    url: "https://raw.githubusercontent.com/soroushmirzaei/telegram-configs-collector/main/protocols/reality"
+    enabled: true
+    name: "yebekhe-reality"
+    url: "https://raw.githubusercontent.com/yebekhe/TelegramV2rayCollector/main/sub/normal/reality"
+    enabled: true
+    name: "yebekhe-hy2"
+    url: "https://raw.githubusercontent.com/yebekhe/TelegramV2rayCollector/main/sub/normal/hysteria2"
+    enabled: true
+    name: "peasoft-nowalls-raw"
+    url: "https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list_raw.txt"
+    enabled: true
+    name: "igareck-cidr-mobile"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-mobile.txt"
+    enabled: true
+
+    --- ВОЛНА 4: curated ---
+    name: "whoahaow-rjsxrd-bypass-all"
     url: "https://raw.githubusercontent.com/whoahaow/rjsxrd/refs/heads/main/githubmirror/bypass/bypass-all.txt"
     enabled: true
 
@@ -270,7 +302,7 @@ thresholds:
   max_ping_ms: 900
   min_speed_mbps: 3
   # Максимальная задержка до сервиса (мс).
-  max_service_latency_ms: 4000
+  max_service_latency_ms: 6000
 
 # Переопределение порогов для конкретных типов прокси.
 thresholds_by_type:
@@ -287,12 +319,7 @@ dedupe:
 
 # Типы прокси, которые НЕ попадают в подписки вообще (отсеиваются
 # после парсинга, до TCP/service/speed-тестов — экономит время прогона).
-exclude_types:
-  - "ss"
-  - "trojan"
-  - "anytls"
-  - "http"
-  - "socks5"
+exclude_types: []  # включаем все типы — для цепей ss/trojan могут работать за RU-входом
 
 naming:
   enabled: true
@@ -308,12 +335,52 @@ cdn_filter:
   exclude_all_cf: false
 
 deadlist:
-  enabled: true
+  enabled: false  # пока не используем: узлы без прямой скорости — кандидаты в выходы каскада
   file: "dead_nodes.json"
   record_history: true
   history_file: "out/probe_history.json"
   min_tests: 4
   subnet_threshold: 5
+
+# Каскад: RU-вход → зарубежный выход. Пока только PoC-файл для ручной проверки.
+chain:
+  enabled: true
+  entry_countries: ["RU"]
+  max_entries: 200
+  max_exits: 20
+  max_pairs: 400
+  entry_min_speed_mbps: 5
+  entry_allow_no_service: true
+  entry_no_service_max_ping_ms: 250
+  # Отбор входов: сервисы и скорость входа НЕ нужны — он только хоп.
+  entry_select_mode: "hop"
+  entry_max_ping_ms: 250
+  # Лёгкая проба входа: один запрос через сам вход, без 5 сервисов.
+  entry_probe_enabled: false
+  entry_probe_url: "http://www.gstatic.com/generate_204"
+  entry_probe_timeout_sec: 4
+  # Узнаём РЕАЛЬНУЮ страну выхода через IP-эхо.
+  exit_probe_enabled: true
+  exit_probe_url: "https://cloudflare.com/cdn-cgi/trace"
+  exit_probe_fallback_url: "https://api.ipify.org?format=json"
+  exit_probe_timeout_sec: 6
+  ready_chains_enabled: true
+  # Умные пары: сначала вход × лучшие выходы, потом размножение живых.
+  smart_pairs: true
+  probe_exits: 3
+  probe_url: "https://www.youtube.com/generate_204"
+  probe_expect_status: 204
+  probe_timeout_sec: 8
+  exits_allow_zero_speed: true
+  service_timeout_sec: 8
+  concurrent_pc: 6
+  concurrent_github: 12
+  measure_speed: true
+  speed_timeout_sec: 35          # 2 хопы: нужен запас на разгон, как у прямого теста
+  speed_max_chains: 200
+  min_measure_bytes: 150000      # цепям хватит 150 КБ, чтобы доказать жизнь (вместо 300)
+  hold_enabled: true
+  hold_max_chains: 150
 
 subscription_profiles:
   - name: "BlackFast TG+YT"
@@ -323,7 +390,7 @@ subscription_profiles:
     required_services:
       - telegram
       - youtube
-    min_speed_mbps: 12
+    min_speed_mbps: 3
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -336,7 +403,7 @@ subscription_profiles:
       - telegram
       - youtube
       - instagram
-    min_speed_mbps: 12
+    min_speed_mbps: 3
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -350,7 +417,7 @@ subscription_profiles:
       - youtube
       - instagram
       - chatgpt
-    min_speed_mbps: 12
+    min_speed_mbps: 3
 
   - name: "BlackFast FlashScore"
     path: "flashscore"
@@ -358,7 +425,7 @@ subscription_profiles:
     group_prefix: "BlackFast FlashScore"
     required_services:
       - flashscore
-    min_speed_mbps: 12
+    min_speed_mbps: 3
     allow_russian: true
     exclude_name_contains:
       - "deep-links.com"
@@ -419,7 +486,7 @@ subscription_profiles:
     required_services:
       - telegram
       - youtube
-    min_speed_mbps: 28
+    min_speed_mbps: 12
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -432,7 +499,7 @@ subscription_profiles:
       - telegram
       - youtube
       - instagram
-    min_speed_mbps: 28
+    min_speed_mbps: 12
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -446,7 +513,7 @@ subscription_profiles:
       - youtube
       - instagram
       - chatgpt
-    min_speed_mbps: 28
+    min_speed_mbps: 12
 
   - name: "BlackFast TG+FlashScore HS"
     path: "tg-flashscore-hs"
@@ -455,7 +522,7 @@ subscription_profiles:
     required_services:
       - telegram
       - flashscore
-    min_speed_mbps: 32
+    min_speed_mbps: 12
     karing_only: true
     exclude_name_contains:
       - "deep-links.com"
@@ -468,7 +535,7 @@ subscription_profiles:
     required_services:
       - telegram
       - flashscore
-    min_speed_mbps: 12
+    min_speed_mbps: 3
     karing_only: true
     exclude_name_contains:
       - "deep-links.com"
@@ -539,6 +606,43 @@ subscription_profiles:
       - "deep-links.com"
       - "fastervpn"
 
+  # --- КАСКАД: только цепи RU-вход → зарубежный выход, без фильтра скорости ---
+  - name: "Chain TG-YT"
+    path: "chain-tg-yt"
+    filename: "Global-Chain-TG-YT.yaml"
+    group_prefix: "Chain TG-YT"
+    is_chain: true
+    karing_only: true
+    min_speed_mbps: 0
+    required_services:
+      - telegram
+      - youtube
+
+  - name: "Chain TG-YT-IG"
+    path: "chain-tg-yt-ig"
+    filename: "Global-Chain-TG-YT-IG.yaml"
+    group_prefix: "Chain TG-YT-IG"
+    is_chain: true
+    karing_only: true
+    min_speed_mbps: 0
+    required_services:
+      - telegram
+      - youtube
+      - instagram
+
+  - name: "Chain TG-YT-IG-GPT"
+    path: "chain-tg-yt-ig-gpt"
+    filename: "Global-Chain-TG-YT-IG-GPT.yaml"
+    group_prefix: "Chain TG-YT-IG-GPT"
+    is_chain: true
+    karing_only: true
+    min_speed_mbps: 0
+    required_services:
+      - telegram
+      - youtube
+      - instagram
+      - chatgpt
+
   # Профиль vmess-champion удалён: сервис проходит, реальной скорости нет.
 
 # Типы, которые не проверяются TCP-чеком (UDP/QUIC-протоколы).
@@ -592,12 +696,12 @@ tcp_check:
 
 service_check:
   concurrent_pc: 12
-  concurrent_github: 12
+  concurrent_github: 24
   retry_on_connect_error: true
 
 speed_test:
   concurrent_pc: 4
-  concurrent_github: 8
+  concurrent_github: 12
   test_urls:
     - "https://cachefly.cachefly.net/10mb.test"
     - "https://proof.ovh.net/files/10Mb.dat"
@@ -608,10 +712,20 @@ speed_test:
   peak_window_seconds: 0.3
 
 cache:
-  enabled: false
-  ban_after_consecutive_failures: 3
-  ban_duration_hours: 2
+  enabled: true
   cache_file: "out/cache.json"
+  # Бан по отклику сервисов: только зарубежные серверы.
+  # 3 прогона подряд без единого сервиса → бан на 48 ч.
+  # Российские серверы не банятся никогда.
+  service_ban:
+    enabled: true
+    only_foreign: true
+    ban_after: 3
+    ban_duration_hours: 48
+    require_speed: true
+    # Защита от самоблокировки: если новых банов больше этой доли
+    # от протестированных зарубежных, баны не пишем (пик ТСПУ).
+    # Порог «слишком много банов» убран: на GHA нет ТСПУ.
 
 paths:
   out_subscription: "out/subscription.yaml"
