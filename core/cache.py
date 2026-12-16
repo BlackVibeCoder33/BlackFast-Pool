@@ -55,6 +55,78 @@ def save_cache(path: Path, cache: dict[str, Any]) -> None:
     except Exception as e:
         logger.warning(f"Cache: не удалось записать {path}: {e}")
 
+def update_service_bans(
+    checked: list[dict[str, Any]],
+    cache: dict[str, Any],
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Бан зарубежных серверов: N прогонов подряд без сервисов ИЛИ без скорости.
+
+    Вызывать ПОСЛЕ speed-test — иначе _speed_mbps ещё не проставлен.
+    Российские серверы не баним никогда.
+    Порога «слишком много банов» нет: на GHA нет ТСПУ, поэтому
+    неответивший сервер действительно мёртв.
+    """
+    cache_cfg = config.get("cache", {}) or {}
+    sb = cache_cfg.get("service_ban", {}) or {}
+    if not bool(sb.get("enabled", True)):
+        return cache
+
+    only_foreign = bool(sb.get("only_foreign", True))
+    require_speed = bool(sb.get("require_speed", True))
+    ban_after = int(sb.get("ban_after", 3))
+    hours = float(sb.get("ban_duration_hours", 48))
+
+    now = time.time()
+    servers = cache.setdefault("servers", {})
+    foreign_tested = 0
+    banned_now = 0
+
+    for p in checked:
+        cc = str(p.get("_country_code") or "").upper()
+        if only_foreign and (not cc or cc == "RU"):
+            continue
+
+        foreign_tested += 1
+        svc_ok = any(v.get("ok") for v in (p.get("_services") or {}).values())
+        speed = float(p.get("_speed_mbps", 0) or 0)
+        ok = svc_ok and (speed > 0 if require_speed else True)
+        if ok:
+            reason = ""
+        elif not svc_ok:
+            reason = "0 сервисов"
+        else:
+            reason = "0 скорости"
+
+        key = _server_key(p)
+        entry = servers.get(key) or {}
+        entry.setdefault("svc_fail_streak", 0)
+        entry.setdefault("svc_ok_streak", 0)
+        entry.setdefault("banned_until", 0)
+        entry["last_seen"] = now
+        entry["country"] = cc
+
+        if ok:
+            entry["svc_fail_streak"] = 0
+            entry["svc_ok_streak"] = int(entry.get("svc_ok_streak", 0)) + 1
+            entry["banned_until"] = 0
+        else:
+            entry["svc_ok_streak"] = 0
+            entry["svc_fail_streak"] = int(entry.get("svc_fail_streak", 0)) + 1
+            entry["last_fail_reason"] = reason
+            if entry["svc_fail_streak"] >= ban_after:
+                entry["banned_until"] = now + hours * 3600
+                banned_now += 1
+
+        servers[key] = entry
+
+    logger.info(
+        f"[cache] сервис-бан: зарубежных проверено {foreign_tested}, "
+        f"в бане {banned_now} (streak>={ban_after}, срок {hours:g} ч)"
+    )
+    return cache
+
+
 NAME_REGISTRY_TTL_DAYS = 30
 
 

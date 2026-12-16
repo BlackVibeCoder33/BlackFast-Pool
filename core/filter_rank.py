@@ -83,7 +83,9 @@ def build_profiles(
         path = profile["path"]
         required = profile["required_services"]
         profile_min_speed = float(profile.get("min_speed_mbps", min_speed_mbps))
-        allow_russian = bool(profile.get("allow_russian", False))
+        # РФ-имя больше не повод выбрасывать: RU-вход с зарубежным выходом —
+        # это и есть обход. Кто не ходит наружу, отсеется service-check'ом.
+        allow_russian = bool(profile.get("allow_russian", True))
         require_hold = bool(profile.get("require_hold", False))
         exclude_patterns = [
             str(x).lower()
@@ -94,7 +96,7 @@ def build_profiles(
         exclude_geo_iso = {
             g.upper() for g in exclude_geo if len(g) == 2 and g.isalpha()
         }
-        # Путь А: белая фильтрация по типу протокола на уровне профиля.
+        # Фильтрация по типу протокола на уровне профиля.
         # Если include_types не задан — фильтр не применяется.
         include_types = {
             str(t).strip().lower()
@@ -112,7 +114,7 @@ def build_profiles(
             if p.get("_is_russian") and not allow_russian:
                 excluded_russian += 1
                 continue
-            # Путь А: в профилях с include_types пропускаем все остальные протоколы.
+            # В профилях с include_types пропускаем все остальные протоколы.
             if include_types:
                 ptype = str(p.get("type") or "").strip().lower()
                 if ptype not in include_types:

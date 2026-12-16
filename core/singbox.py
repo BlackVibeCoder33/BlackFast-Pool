@@ -13,12 +13,15 @@ from loguru import logger
 from core.paths import base_dir
 
 
-import sys # Убедись, что sys импортирован в начале файла
+import sys
 
 BIN_NAME = "sing-box.exe" if sys.platform == "win32" else "sing-box"
 SINGBOX_BIN = base_dir() / "bin" / BIN_NAME
 HTTP_PROXY_BASE = 10800
 PORT_POOL_SIZE = 32
+# Hold-тест держит свои порты отдельно от пула обычных воркеров
+# (10800–10831), чтобы процессы не дрались за один порт.
+HOLD_PROXY_BASE = 11800
 _ANTI_DPI_CONFIG: dict[str, Any] = {}
 
 
@@ -180,6 +183,17 @@ def build_single_config(proxy: dict[str, Any], http_port: int) -> dict[str, Any]
     ob = convert_proxy(proxy, tag)
     if ob is None:
         return None
+    outbounds: list[dict[str, Any]] = [ob]
+    # Каскад: у прокси есть _chain_entry → выходим через RU-вход (detour).
+    entry = proxy.get("_chain_entry")
+    if entry:
+        entry_tag = "entry-0"
+        ob_entry = convert_proxy(entry, entry_tag)
+        if ob_entry is None:
+            return None
+        ob["detour"] = entry_tag
+        outbounds.append(ob_entry)
+    outbounds.append({"type": "direct", "tag": "direct"})
     return {
         "log": {"level": "error"},
         "inbounds": [
@@ -190,12 +204,9 @@ def build_single_config(proxy: dict[str, Any], http_port: int) -> dict[str, Any]
                 "listen_port": http_port,
             }
         ],
-        "outbounds": [ob, {"type": "direct", "tag": "direct"}],
+        "outbounds": outbounds,
         "route": {"rules": [], "final": tag},
     }
-
-
-HOLD_PROXY_BASE = 11800
 
 
 def build_multi_config(
@@ -206,6 +217,9 @@ def build_multi_config(
 
     Роутинг по inbound-тегу: каждый локальный порт ведёт строго к своему
     серверу. Позволяет холдить 50 серверов в одном процессе вместо 50.
+    Если у прокси есть _chain_entry — добавляем outbound входа и ставим
+    выходному detour на него (одинаковые входы переиспользуются).
+
     Возвращает (config, [(proxy, port), ...]) или None, если ни один
     сервер не поддержан.
     """
@@ -213,12 +227,26 @@ def build_multi_config(
     outbounds: list[dict[str, Any]] = []
     rules: list[dict[str, Any]] = []
     mapping: list[tuple[dict[str, Any], int]] = []
+    entry_tags: dict[tuple, str] = {}
+
     for p in proxies:
         idx = len(mapping)
         tag = f"proxy-{idx}"
         ob = convert_proxy(p, tag)
         if ob is None:
             continue
+        entry = p.get("_chain_entry")
+        if entry:
+            ek = (entry.get("server"), entry.get("port"), entry.get("type"))
+            etag = entry_tags.get(ek)
+            if etag is None:
+                etag = f"entry-{len(entry_tags)}"
+                eob = convert_proxy(entry, etag)
+                if eob is None:
+                    continue
+                outbounds.append(eob)
+                entry_tags[ek] = etag
+            ob["detour"] = etag
         port = base_port + idx
         in_tag = f"http-in-{idx}"
         inbounds.append({
@@ -230,6 +258,7 @@ def build_multi_config(
         outbounds.append(ob)
         rules.append({"inbound": [in_tag], "outbound": tag})
         mapping.append((p, port))
+
     if not mapping:
         return None
     outbounds.append({"type": "direct", "tag": "direct"})
@@ -285,15 +314,15 @@ async def _start_singbox_process(
 
     (base_dir() / "logs").mkdir(exist_ok=True)
     stderr_path = base_dir() / "logs" / f"singbox_{http_port}.err"
-
-    proc = await asyncio.create_subprocess_exec(
-        str(SINGBOX_BIN.resolve()),
-        "run",
-        "-c",
-        str(config_path.resolve()),
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
+    with open(stderr_path, "a", encoding="utf-8") as err_fh:
+        proc = await asyncio.create_subprocess_exec(
+            str(SINGBOX_BIN.resolve()),
+            "run",
+            "-c",
+            str(config_path.resolve()),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=err_fh,
+        )
 
     ok = await _wait_for_port(
         "127.0.0.1", http_port, proc=proc, timeout=STARTUP_TIMEOUT_SEC

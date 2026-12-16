@@ -24,8 +24,10 @@ from core.cache import (
     load_cache,
     save_cache,
     update_after_run,
+    update_service_bans,
 )
 from core.cdn_filter import filter_fake_speeds
+from core.deadlist import filter_dead, load_deadlist, record_results
 from core.hold_test import hold_test_all
 # Реестр имён больше не используется: нумерация по рангу в текущем прогоне.
 from core.filter_rank import apply_brand_names
@@ -212,7 +214,7 @@ def _log_compact_metrics(
         logger.warning(f"[metrics] не удалось собрать compact-метрики: {e}")
 
 def _log_survival_breakdown(proxies: list[dict[str, Any]], label: str) -> None:
-    """Диагностика выживаемости за ТСПУ: Reality vs остальные, CF-IP, типы.
+    """Диагностика выживаемости в условиях блокировок: Reality vs остальные, CF-IP, типы.
     Только логируется ([survival]), на фильтрацию не влияет.
     """
     if not proxies:
@@ -317,14 +319,16 @@ async def run_core_pipeline(
             f"servers={len(cache_data.get('servers', {}))}"
         )
         alive_before = len(alive)
-        alive = filter_banned(
-            alive,
-            cache_data,
-            float(cache_cfg.get("ban_duration_hours", 2)),
+        ban_hours = float(
+            (cache_cfg.get("service_ban", {}) or {}).get(
+                "ban_duration_hours",
+                cache_cfg.get("ban_duration_hours", 48),
+            )
         )
+        alive = filter_banned(alive, cache_data, ban_hours)
         logger.info(f"[cache] alive: {alive_before} → {len(alive)}")
-    # CF-IP отсекаем ДО service-check: за 3 прогона 1528 тестов дали
-    # 1 рабочий сервер. Экономим ~6-7 минут на этапе сервисов.
+    # CF-IP отсекаем ДО service-check: по замерам они почти не дают
+    # реальной скорости. Экономит время на этапе сервисов.
     cdn_pre_cfg = config.get("cdn_filter", {}) or {}
     if bool(cdn_pre_cfg.get("exclude_all_cf", False)):
         from core.cdn_filter import _is_cdn_ip
@@ -338,6 +342,11 @@ async def run_core_pipeline(
             f"[cdn-pre] убрано {removed_pre} CF-IP до service-check "
             f"(осталось {len(alive)})"
         )
+    # Статический список мёртвых узлов (разовая калибровка, лежит в репо).
+    dl_cfg = config.get("deadlist", {}) or {}
+    if bool(dl_cfg.get("enabled", False)):
+        dead_path = base_dir() / str(dl_cfg.get("file", "dead_nodes.json"))
+        alive = filter_dead(alive, load_deadlist(dead_path))
     checked = await service_check_all(
         alive,
         config["services"],
@@ -356,7 +365,11 @@ async def run_core_pipeline(
     logger.info(f"[2.5] hy2 прошли service-check: {hy2_relevant} из {hy2_checked}")
     ru_after_service = sum(1 for p in relevant if p.get("_is_russian"))
     logger.info(f"[2.5] РФ-серверов прошли service-check: {ru_after_service}")
-    # ДИАГНОСТИКА: кто выживает за ТСПУ (Reality vs остальные, CF-IP, типы).
+    # GeoIP по всем протестированным: RU-входы для каскада ищем среди
+    # всех живых, а не только среди прошедших скорость. Объекты те же,
+    # поэтому страны доедут и до speed_results.
+    await lookup_countries(checked)
+    # ДИАГНОСТИКА: кто выживает в условиях блокировок (Reality vs остальные, CF-IP, типы).
     _log_survival_breakdown(checked, "svc-tested")
     _log_survival_breakdown(relevant, "svc-pass")
     test_urls = st.get("test_urls")
@@ -379,13 +392,13 @@ async def run_core_pipeline(
         min_bytes=min_bytes,
         peak_window_sec=peak_win,
     )
-    # Отсеиваем CDN-прокси. exclude_all_cf (B) — режим «без Cloudflare».
+    # Отсеиваем CDN-прокси. exclude_all_cf — режим «без Cloudflare».
     cdn_cfg = config.get("cdn_filter", {}) or {}
     speed_results = filter_fake_speeds(
         speed_results,
         exclude_all_cf=bool(cdn_cfg.get("exclude_all_cf", False)),
     )
-    await lookup_countries(speed_results)
+    # GeoIP уже выполнен на checked выше — страны проставлены.
     geo_filled = sum(1 for p in speed_results if p.get("_country_code"))
     if speed_results and geo_filled == 0:
         logger.warning(
@@ -408,6 +421,13 @@ async def run_core_pipeline(
         alive=alive,
     )
     _log_source_yield(checked, speed_results)
+    # История проверок копится только локально — для разовой калибровки.
+    dl_cfg = config.get("deadlist", {}) or {}
+    if not is_github and bool(dl_cfg.get("record_history", False)):
+        hist_path = base_dir() / str(
+            dl_cfg.get("history_file", "out/probe_history.json")
+        )
+        record_results(checked, hist_path)
     if speed_results:
         from collections import Counter as _Counter
         proto_stats = _Counter(str(p.get("type") or "?") for p in speed_results)
@@ -436,24 +456,20 @@ async def run_core_pipeline(
         logger.info(f"[stats] protocols: {dict(proto_stats)}")
         logger.info(f"[stats] countries top15: {country_stats.most_common(15)}")
         logger.info(f"[stats] sources top15: {src_stats.most_common(15)}")
+    # Бан зарубежных: 3 прогона подряд без сервисов ИЛИ без скорости.
+    # Вызывается ПОСЛЕ speed-test — иначе _speed_mbps ещё пустой.
     if cache_enabled:
-        cache_data = update_after_run(
-            speed_results,
-            cache_data,
-            int(cache_cfg.get("ban_after_consecutive_failures", 3)),
-            float(cache_cfg.get("ban_duration_hours", 2)),
-        )
+        cache_data = update_service_bans(checked, cache_data, config)
         save_cache(cache_path, cache_data)
-        banned_count = sum(
+        active_bans = sum(
             1 for v in cache_data.get("servers", {}).values()
-            if v.get("banned_until", 0) > 0
+            if v.get("banned_until", 0) > time.time()
         )
-        logger.info(
-            f"[cache] сохранён: {len(cache_data.get('servers', {}))} записей, "
-            f"активных банов: {banned_count}"
-        )
+        logger.info(f"[cache] активные баны: {active_bans}")
     min_speed = config["thresholds"]["min_speed_mbps"]
-    profiles = config.get("subscription_profiles", [])
+    all_profiles = config.get("subscription_profiles", [])
+    profiles = [p for p in all_profiles if not p.get("is_chain")]
+    chain_profiles = [p for p in all_profiles if p.get("is_chain")]
     result = PipelineResult()
     # HOLD-ТЕСТ: отбираем кандидатов (всех, кто прошёл хоть один профиль)
     # и проверяем, держат ли они соединение. Метрики _hold_* ставятся
@@ -534,6 +550,14 @@ async def run_core_pipeline(
                     result.hiddify_subscriptions[path] = hiddify_b64
                     logger.info(f"[hiddify] '{path}': {len(final_list)} записей")
             logger.info(f"[profiles] '{path}': {len(final_list)} записей (уникальных {len(selected)})")
+    # Каскад: RU-вход → зарубежный выход. Отдельные подписки, только цепи.
+    chain_cfg = config.get("chain", {}) or {}
+    if chain_profiles and bool(chain_cfg.get("enabled", False)):
+        from core.chain_test import run_chain_stage
+        await run_chain_stage(
+            config, checked, alive, chain_profiles,
+            is_github=is_github, brand_prefix=brand_prefix, result=result,
+        )
     # Реестр имён не сохраняется: номера = ранг в текущем прогоне.
     elapsed = time.time() - t_start
     russian_passed = [p for p in speed_results if p.get("_is_russian")]

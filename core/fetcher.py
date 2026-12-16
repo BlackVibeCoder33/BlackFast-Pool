@@ -324,7 +324,7 @@ def _is_russian_proxy(proxy: dict[str, Any]) -> bool:
 
 # Приоритет client-fingerprint по надёжности против DPI.
 # chrome — самый распространённый браузер, DPI пропускает его как 
-# обычный HTTPS-трафик. safari — Apple, на мобильных сетях РФ выглядит 
+# обычный HTTPS-трафик. safari — Apple, в мобильных сетях выглядит 
 # как iPhone. random/randomized — каждый коннект новый отпечаток, 
 # выглядит как бот, поэтому низкий приоритет.
 _FP_PRIORITY = [
