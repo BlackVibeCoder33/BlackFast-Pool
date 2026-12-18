@@ -348,6 +348,9 @@ subscription_limits:
 subscription_limits:
   max_servers_per_profile: 250
   max_servers_flashscore: 500
+  # Лимит «max_per_country: N» действует ТОЛЬКО на эти страны.
+  # Остальные (DE/NL/EE/XX/...) не режутся вообще.
+  cap_countries: ["US", "CA"]
 
 dedupe:
   max_fp_variants: 1
