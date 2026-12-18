@@ -255,7 +255,7 @@ subscriptions:
   # --- Reality-список ---
   - name: "igareck-reality-mobile"
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
-    enabled: false  # дубль igareck-bitbucket-cidr-all, 0 скорости ×5
+    enabled: true  # 18.12: больше не дубль — 38 конфигов, XHTTP, обновлён 00:01 MSK
 
     --- ВОЛНА 5: кандидаты 14.12 (на проверку через analyze_sources) ---
     name: "aiboboxx-v2rayfree"
@@ -289,8 +289,31 @@ subscriptions:
     url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-mobile.txt"
     enabled: true
 
-    --- ВОЛНА 4: curated ---
-    name: "whoahaow-rjsxrd-bypass-all"
+  # --- ВОЛНА 6: БЕЛЫЕ СПИСКИ / RU-релеи (проверено 18.12, self-tested 15 мин) ---
+  - name: "wlunlocker-whitelist-all"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/whitelist_all.txt"
+    enabled: true
+  - name: "wlunlocker-cidr1-ru"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/whitelist_cidr1_ru.txt"
+    enabled: true
+  - name: "wlunlocker-cidr2-ru"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/whitelist_cidr2_ru.txt"
+    enabled: true
+  - name: "wlunlocker-cidr3-eu"
+    url: "https://raw.githubusercontent.com/wlunlocker/vpn-configs/main/whitelist_cidr3_eu.txt"
+    enabled: true
+  - name: "byewhitelists2"
+    url: "https://raw.githubusercontent.com/ByeWhiteLists/ByeWhiteLists2/refs/heads/main/ByeWhiteLists2.txt"
+    enabled: true
+  - name: "nikita29a-mirror"
+    url: "https://raw.githubusercontent.com/nikita29a/FreeProxyList/refs/heads/main/mirror/1.txt"
+    enabled: true
+  - name: "igareck-reality-mobile"
+    url: "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
+    enabled: true
+
+  # --- ВОЛНА 4: curated ---
+  - name: "whoahaow-rjsxrd-bypass-all"
     url: "https://raw.githubusercontent.com/whoahaow/rjsxrd/refs/heads/main/githubmirror/bypass/bypass-all.txt"
     enabled: true
 
@@ -314,12 +337,29 @@ thresholds_by_type:
 # лучший fp по приоритету: chrome > safari > firefox > ios > edge >
 # android > 360 > qq > random. Значение 1 = expand_representatives
 # не размножает записи.
+# Лимит размера подписки: столько лучших серверов оставляем в профиле.
+# Karing health-check'ит каждый прокси в группе — 1000 штук грузят устройство.
+subscription_limits:
+  max_servers_per_profile: 250
+  require_hold_default: true
+
+# Лимит размера подписки. Karing health-check'ит каждый прокси в группе,
+# 1000 штук грузят устройство. FlashScore — расширенный лимит.
+subscription_limits:
+  max_servers_per_profile: 250
+  max_servers_flashscore: 500
+
 dedupe:
   max_fp_variants: 1
 
 # Типы прокси, которые НЕ попадают в подписки вообще (отсеиваются
 # после парсинга, до TCP/service/speed-тестов — экономит время прогона).
-exclude_types: []  # включаем все типы — для цепей ss/trojan могут работать за RU-входом
+exclude_types:
+  - "xhttp"  # не поддерживается sing-box (Xray-транспорт)
+  - "trojan"
+  - "anytls"
+  - "http"
+  - "socks5"
 
 naming:
   enabled: true
@@ -332,7 +372,7 @@ anti_dpi:
   record_fragment: true
 
 cdn_filter:
-  exclude_all_cf: false
+  exclude_all_cf: true
 
 deadlist:
   enabled: false  # пока не используем: узлы без прямой скорости — кандидаты в выходы каскада
@@ -347,14 +387,14 @@ chain:
   enabled: true
   entry_countries: ["RU"]
   max_entries: 200
-  max_exits: 20
+  max_exits: 30
   max_pairs: 400
   entry_min_speed_mbps: 5
   entry_allow_no_service: true
   entry_no_service_max_ping_ms: 250
   # Отбор входов: сервисы и скорость входа НЕ нужны — он только хоп.
   entry_select_mode: "hop"
-  entry_max_ping_ms: 250
+  entry_max_ping_ms: 900
   # Лёгкая проба входа: один запрос через сам вход, без 5 сервисов.
   entry_probe_enabled: false
   entry_probe_url: "http://www.gstatic.com/generate_204"
@@ -367,7 +407,8 @@ chain:
   ready_chains_enabled: true
   # Умные пары: сначала вход × лучшие выходы, потом размножение живых.
   smart_pairs: true
-  probe_exits: 3
+  probe_exits: 6
+  probe_wider_entries: 60
   probe_url: "https://www.youtube.com/generate_204"
   probe_expect_status: 204
   probe_timeout_sec: 8
@@ -376,11 +417,26 @@ chain:
   concurrent_pc: 6
   concurrent_github: 12
   measure_speed: true
-  speed_timeout_sec: 35          # 2 хопы: нужен запас на разгон, как у прямого теста
+  # Прогрев: первый 1 МБ через 2 хопа — это slow-start, его не мерим.
+  # После прогрева качаем ещё минимум 2 МБ и мерим окно 1.2 с.
+  speed_timeout_sec: 60          # 2 хопа: 60с на разгон + скачивание
   speed_max_chains: 200
-  min_measure_bytes: 150000      # цепям хватит 150 КБ, чтобы доказать жизнь (вместо 300)
+  min_measure_bytes: 2000000
+  peak_window_seconds: 1.2
+  speed_retest_count: 2
+  speed_retest_pause_seconds: 2
+  warmup_bytes: 1000000
+  warmup_sec: 0
+  peak_window_seconds: 1.2
+  speed_retest_count: 2
+  speed_retest_pause_seconds: 2
   hold_enabled: true
   hold_max_chains: 150
+  # Цепь = 2 хопа. В пик проба за 5 с не успевает, и hold валится
+  # даже у рабочих цепей. Для цепей параметры мягче.
+  hold_probe_timeout_sec: 12
+  hold_min_ok_ratio: 0.6
+  hold_max_gap_sec: 90
 
 subscription_profiles:
   - name: "BlackFast TG+YT"
@@ -562,6 +618,7 @@ subscription_profiles:
     required_services:
       - telegram
     min_speed_mbps: 1
+    require_hold: false
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -574,6 +631,7 @@ subscription_profiles:
     required_services:
       - telegram
     min_speed_mbps: 1
+    require_hold: false
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -614,6 +672,7 @@ subscription_profiles:
     is_chain: true
     karing_only: true
     min_speed_mbps: 0
+    require_hold: true
     required_services:
       - telegram
       - youtube
@@ -625,6 +684,7 @@ subscription_profiles:
     is_chain: true
     karing_only: true
     min_speed_mbps: 0
+    require_hold: true
     required_services:
       - telegram
       - youtube
@@ -642,6 +702,16 @@ subscription_profiles:
       - youtube
       - instagram
       - chatgpt
+
+  - name: "Chain FlashScore"
+    path: "chain-flashscore"
+    filename: "Global-Chain-FlashScore.yaml"
+    group_prefix: "Chain FlashScore"
+    is_chain: true
+    karing_only: true
+    min_speed_mbps: 0
+    required_services:
+      - flashscore
 
   # Профиль vmess-champion удалён: сервис проходит, реальной скорости нет.
 
@@ -714,6 +784,7 @@ speed_test:
 cache:
   enabled: true
   cache_file: "out/cache.json"
+  cache_ttl_days: 7
   # Бан по отклику сервисов: только зарубежные серверы.
   # 3 прогона подряд без единого сервиса → бан на 48 ч.
   # Российские серверы не банятся никогда.
