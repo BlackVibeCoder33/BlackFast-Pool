@@ -310,16 +310,15 @@ async def _probe_entries_with_exits(
 ) -> list[dict[str, Any]]:
     """Проба входов ПОЛНОЙ цепью: вход → выход → один лёгкий URL.
 
-    CONNECT до выхода проверяет только TCP, но не проверяет рукопожатие
-    выходного прокси и реальное прохождение запроса через два хопа.
-    Поэтому здесь один HTTP-запрос через полную цепь. Это дешевле,
-    чем 5 сервисов, но намного честнее, чем CONNECT.
+    Диагностика: отличаем «через цепь вообще ничего не проходит»
+    от «проходит, но статус не тот». Без этого нельзя понять,
+    мертва цепь или слишком строгий критерий успеха.
     """
     import aiohttp
 
     from core.singbox import run_batch_test
 
-    n_probe = max(1, int(cfg.get("probe_exits", 2)))
+    n_probe = max(1, int(cfg.get("probe_exits", 6)))
     probe_exits = exits[:n_probe]
 
     yt = (services or {}).get("youtube") or {}
@@ -363,6 +362,7 @@ async def _probe_entries_with_exits(
         p: dict[str, Any], port: int, session: Any
     ) -> dict[str, Any]:
         p["_forward_ok"] = False
+        p["_probe_status"] = 0
         try:
             t = aiohttp.ClientTimeout(total=timeout)
             async with session.get(
@@ -373,18 +373,28 @@ async def _probe_entries_with_exits(
                 allow_redirects=False,
             ) as resp:
                 await resp.read()
+                p["_probe_status"] = int(resp.status)
                 p["_forward_ok"] = resp.status == expect_status
-        except Exception:
-            pass
+        except Exception as e:
+            p["_probe_err"] = type(e).__name__
         return p
 
     tested = await run_batch_test(probes, _tester, batch_size=max(1, conc))
 
     ok_by_entry: dict[tuple, set[tuple]] = {}
-    total_ok = 0
+    any_resp = 0
+    status_counts: dict[int, int] = {}
+    err_counts: dict[str, int] = {}
+
     for p in tested:
+        st = int(p.get("_probe_status") or 0)
+        if st:
+            any_resp += 1
+            status_counts[st] = status_counts.get(st, 0) + 1
+        else:
+            en = str(p.get("_probe_err") or "no_response")
+            err_counts[en] = err_counts.get(en, 0) + 1
         if p.get("_forward_ok"):
-            total_ok += 1
             ok_by_entry.setdefault(p["_probe_entry_key"], set()).add(
                 p["_probe_exit_key"]
             )
@@ -392,18 +402,22 @@ async def _probe_entries_with_exits(
     kept: list[dict[str, Any]] = []
     for e in entries:
         ok_exits = ok_by_entry.get(_key(e), set())
-        ok = bool(ok_exits)
-        if ok:
+        if ok_exits:
             kept.append(e)
-        logger.info(
-            f"[chain] entry {e.get('server')}:{e.get('port')} "
-            f"ping={_ping(e):.0f}ms full_chain={'Y' if ok else 'N'} "
-            f"exits={len(ok_exits)}/{len(probe_exits)}"
-        )
+            logger.info(
+                f"[chain] entry {e.get('server')}:{e.get('port')} "
+                f"ping={_ping(e):.0f}ms full_chain=Y "
+                f"exits={len(ok_exits)}/{len(probe_exits)}"
+            )
 
+    total_ok = sum(len(v) for v in ok_by_entry.values())
     logger.info(
         f"[chain] full-probe успехов: {total_ok}/{len(tested)}; "
         f"форвардят: {len(kept)}/{len(entries)} входов (полная цепь)"
+    )
+    logger.info(
+        f"[chain] ДИАГНОСТИКА: любой HTTP-ответ {any_resp}/{len(tested)} проб; "
+        f"статусы={status_counts}; ошибки={err_counts}"
     )
     return kept
 
@@ -565,25 +579,34 @@ async def run_chain_stage(
                     f"(RU-IP → зарубежный выход, берём напрямую)"
                 )
 
-    # Умные пары: если проба не нашла ни одного форвардящего входа,
-    # полный перебор в пик тоже не даст ничего (подтверждено 3 прогонами).
-    # Ночью проба найдёт входы — тогда полный перебор отработает.
+    # Умные пары: сначала top-N выходов. Если 0 — не сдаёмся, а пробуем
+    # top-входов × ВСЕ выходы. Иначе пустые подписки в пик, когда top-3
+    # выхода случайно не пробиваются, а остальные могли бы.
     if bool(cfg.get("smart_pairs", True)) and len(exits) > 1:
         kept = await _probe_entries_with_exits(
             entries, exits, cfg, services, conc
         )
+        if not kept:
+            wider_n = int(cfg.get("probe_wider_entries", 25))
+            wider_cfg = dict(cfg)
+            wider_cfg["probe_exits"] = len(exits)
+            logger.warning(
+                f"[chain] top-проба дала 0 — расширяем: "
+                f"{min(wider_n, len(entries))} входов × все {len(exits)} выходов"
+            )
+            kept = await _probe_entries_with_exits(
+                entries[:wider_n], exits, wider_cfg, services, conc
+            )
         if kept:
             entries = kept
         else:
             logger.warning(
-                "[chain] ни один вход не форвардит к живым выходам — "
-                "полный перебор пропускаем"
+                "[chain] и расширенная проба дала 0 — полный перебор пропускаем"
             )
             if not ready:
                 for prof in chain_profiles:
                     logger.warning(f"[profiles] '{prof['path']}' пуст — пропуск")
                 return
-            # Готовые RU-релеи есть — их можно собрать без пар.
             entries = []
 
     pairs = build_pairs(entries, exits, cfg) if entries else []
@@ -614,15 +637,20 @@ async def run_chain_stage(
         logger.info(f"[chain] speed-test: {len(target)} цепей")
         await speed_test_all(
             target,
-            test_urls=st.get("test_urls") or [],
-            timeout=float(cfg.get("speed_timeout_sec", 35)),
+            test_urls=cfg.get("test_urls") or st.get("test_urls") or [],
+            timeout=float(cfg.get("speed_timeout_sec", 60)),
             concurrent=conc,
-            retest_count=1,
-            retest_pause_seconds=0,
+            retest_count=int(cfg.get("speed_retest_count", 2)),
+            retest_pause_seconds=float(cfg.get("speed_retest_pause_seconds", 2)),
             min_bytes=int(
                 cfg.get("min_measure_bytes", st.get("min_measure_bytes", 300000))
             ),
-            peak_window_sec=float(st.get("peak_window_seconds", 0.3)),
+            peak_window_sec=float(
+                cfg.get("peak_window_seconds", st.get("peak_window_seconds", 0.3))
+            ),
+            warmup_bytes=int(cfg.get("warmup_bytes", 1_000_000)),
+            warmup_sec=float(cfg.get("warmup_sec", 0.0)),
+            skip_slow_start_check=True,  # 2 хопа: slow-start объективно медленнее
         )
         logger.info(
             f"[chain] скорость дали: {sum(1 for c in good if _speed(c) > 0)}"
@@ -631,6 +659,9 @@ async def run_chain_stage(
 
     if bool(cfg.get("hold_enabled", True)):
         hcfg = dict(config.get("hold_test", {}) or {})
+        hcfg["probe_timeout_sec"] = float(cfg.get("hold_probe_timeout_sec", 12))
+        hcfg["min_ok_ratio"] = float(cfg.get("hold_min_ok_ratio", 0.6))
+        hcfg["max_gap_sec"] = float(cfg.get("hold_max_gap_sec", 90))
         cap = int(cfg.get("hold_max_chains", 150))
         target = sorted(good, key=_speed, reverse=True)[:cap]
         logger.info(f"[chain] hold-test: {len(target)} цепей")
@@ -649,7 +680,9 @@ async def run_chain_stage(
         path = prof["path"]
         gprefix = prof.get("group_prefix", prof.get("name", path))
         required = prof.get("required_services") or []
+        min_spd = float(prof.get("min_speed_mbps", 0))
         sel: list[dict[str, Any]] = []
+        excluded_by_speed = 0
         for c in good:
             svc = c.get("_services") or {}
             if not all(svc.get(r, {}).get("ok") for r in required):
@@ -660,11 +693,18 @@ async def run_chain_stage(
                 continue
             if prof.get("require_hold") and not c.get("_hold_ok"):
                 continue
+            if _speed(c) < min_spd:
+                excluded_by_speed += 1
+                continue
             sel.append(c)
         sel.sort(key=_speed, reverse=True)
         logger.info(
-            f"Профиль '{path}' ({'+'.join(required)}) min_speed=0: "
+            f"Профиль '{path}' ({'+'.join(required)}) min_speed={min_spd:g}: "
             f"{len(sel)} серверов [chains]"
+            + (
+                f", отсеяно по скорости: {excluded_by_speed}"
+                if excluded_by_speed else ""
+            )
         )
         if not sel:
             logger.warning(f"[profiles] '{path}' пуст — пропуск")

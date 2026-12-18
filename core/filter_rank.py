@@ -76,6 +76,9 @@ def build_profiles(
     max_service_latency_ms: float | None = None,
     thresholds_by_type: dict[str, dict[str, Any]] | None = None,
     verbose: bool = True,
+    ignore_hold: bool = False,
+    max_servers: int = 0,
+    default_require_hold: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
     thresholds_by_type = thresholds_by_type or {}
     result: dict[str, list[dict[str, Any]]] = {}
@@ -86,7 +89,7 @@ def build_profiles(
         # РФ-имя больше не повод выбрасывать: RU-вход с зарубежным выходом —
         # это и есть обход. Кто не ходит наружу, отсеется service-check'ом.
         allow_russian = bool(profile.get("allow_russian", True))
-        require_hold = bool(profile.get("require_hold", False))
+        require_hold = bool(profile.get("require_hold", default_require_hold))
         exclude_patterns = [
             str(x).lower()
             for x in profile.get("exclude_name_contains", [])
@@ -184,10 +187,14 @@ def build_profiles(
                     excluded_by_pattern += 1
                     continue
             # Hold-фильтр: сервер прошёл всё, но не удержал соединение.
-            if require_hold and not p.get("_hold_ok"):
+            if require_hold and not ignore_hold and not p.get("_hold_ok"):
                 excluded_by_hold += 1
                 continue
             selected.append(p)
+
+        if max_servers and len(selected) > max_servers:
+            selected = sort_by_speed(selected)[:max_servers]
+
         result[path] = selected
         if not verbose:
             continue

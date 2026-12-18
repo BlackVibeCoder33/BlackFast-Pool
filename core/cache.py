@@ -62,10 +62,9 @@ def update_service_bans(
 ) -> dict[str, Any]:
     """Бан зарубежных серверов: N прогонов подряд без сервисов ИЛИ без скорости.
 
-    Вызывать ПОСЛЕ speed-test — иначе _speed_mbps ещё не проставлен.
-    Российские серверы не баним никогда.
-    Порога «слишком много банов» нет: на GHA нет ТСПУ, поэтому
-    неответивший сервер действительно мёртв.
+    Вызывать ПОСЛЕ speed-test. Российские серверы не баним никогда.
+    Плюс чистка кэша: записи, не встречавшиеся cache_ttl_days дней
+    и не в бане, удаляются — иначе файл растёт бесконечно.
     """
     cache_cfg = config.get("cache", {}) or {}
     sb = cache_cfg.get("service_ban", {}) or {}
@@ -76,6 +75,7 @@ def update_service_bans(
     require_speed = bool(sb.get("require_speed", True))
     ban_after = int(sb.get("ban_after", 3))
     hours = float(sb.get("ban_duration_hours", 48))
+    ttl_days = float(cache_cfg.get("cache_ttl_days", 7))
 
     now = time.time()
     servers = cache.setdefault("servers", {})
@@ -123,6 +123,28 @@ def update_service_bans(
     logger.info(
         f"[cache] сервис-бан: зарубежных проверено {foreign_tested}, "
         f"в бане {banned_now} (streak>={ban_after}, срок {hours:g} ч)"
+    )
+
+    # Чистка: иначе кэш растёт неограниченно (источники ротируют ключи).
+    cutoff = now - ttl_days * 86400
+    before = len(servers)
+    for key in list(servers.keys()):
+        e = servers.get(key) or {}
+        if float(e.get("banned_until", 0) or 0) > now:
+            continue
+        if float(e.get("last_seen", 0) or 0) < cutoff:
+            servers.pop(key, None)
+    removed = before - len(servers)
+
+    subnets = cache.get("subnets") or {}
+    for sn in list(subnets.keys()):
+        s = subnets.get(sn) or {}
+        if float(s.get("last_hot_at", 0) or 0) < cutoff:
+            subnets.pop(sn, None)
+
+    logger.info(
+        f"[cache] чистка: удалено {removed} записей старше {ttl_days:g} дн, "
+        f"осталось {len(servers)} серверов / {len(subnets)} подсетей"
     )
     return cache
 
