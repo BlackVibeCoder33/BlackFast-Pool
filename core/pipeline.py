@@ -467,6 +467,11 @@ async def run_core_pipeline(
         )
         logger.info(f"[cache] активные баны: {active_bans}")
     min_speed = config["thresholds"]["min_speed_mbps"]
+    limits_cfg = config.get("subscription_limits", {}) or {}
+    max_servers = int(limits_cfg.get("max_servers_per_profile", 0))
+    fs_cap = int(limits_cfg.get("max_servers_flashscore", 500))
+    hold_on = bool((config.get("hold_test") or {}).get("enabled", False))
+    default_require_hold = bool(limits_cfg.get("require_hold_default", False)) and hold_on
     all_profiles = config.get("subscription_profiles", [])
     profiles = [p for p in all_profiles if not p.get("is_chain")]
     chain_profiles = [p for p in all_profiles if p.get("is_chain")]
@@ -483,11 +488,18 @@ async def run_core_pipeline(
             max_service_latency_ms=config["thresholds"].get("max_service_latency_ms"),
             thresholds_by_type=config.get("thresholds_by_type", {}),
             verbose=False,
+            ignore_hold=True,
+            max_servers=max_servers,
+            default_require_hold=default_require_hold,
         )
         seen_keys: set[tuple] = set()
         hold_candidates: list[dict[str, Any]] = []
-        for sel in pre_selections.values():
-            for p in sel:
+        for path_key, sel in pre_selections.items():
+            # Hold дорогой (180 с на группу). Проверяем только тех,
+            # кто реально может попасть в подписку — топ по скорости.
+            cap = fs_cap if "flashscore" in path_key else max_servers
+            best = sort_by_speed(sel)[:cap] if cap else sel
+            for p in best:
                 k = (p.get("server"), p.get("port"), p.get("type"))
                 if k in seen_keys:
                     continue
@@ -514,6 +526,8 @@ async def run_core_pipeline(
             min_speed,
             max_service_latency_ms=config["thresholds"].get("max_service_latency_ms"),
             thresholds_by_type=config.get("thresholds_by_type", {}),
+            max_servers=max_servers,
+            default_require_hold=default_require_hold,
         )
         for profile in profiles:
             path = profile["path"]
@@ -528,6 +542,33 @@ async def run_core_pipeline(
                 selected_tcp, tcp_map, max_fp_variants=max_fp_variants
             )
             base_list = sort_by_speed(list(expanded_tcp) + list(selected_hy2))
+            
+            # Лимит по странам: не больше N серверов из одной страны
+            max_per_country = int(profile.get("max_per_country", 0))
+            if max_per_country > 0:
+                country_counts = {}
+                filtered = []
+                for p in base_list:
+                    cc = (p.get("_country_code") or "XX").upper()
+                    if cc not in country_counts:
+                        country_counts[cc] = 0
+                    if country_counts[cc] < max_per_country:
+                        filtered.append(p)
+                        country_counts[cc] += 1
+                base_list = filtered
+                logger.info(f"[limits] '{path}': применён лимит {max_per_country}/страну")
+            
+            cap = int(
+                profile.get("max_servers")
+                or (fs_cap if "flashscore" in path else max_servers)
+            )
+            if cap and len(base_list) > cap:
+                logger.info(
+                    f"[limits] '{path}': {len(base_list)} → {cap} (кэп)"
+                )
+                base_list = base_list[:cap]
+            if max_servers and len(base_list) > max_servers:
+                base_list = base_list[:max_servers]
             if brand_enabled:
                 base_list = apply_brand_names(base_list, prefix=brand_prefix)
             final_list = ensure_unique_names(base_list)

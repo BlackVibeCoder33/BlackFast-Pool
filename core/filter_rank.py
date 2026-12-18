@@ -287,18 +287,49 @@ def sort_alphabetically(proxies: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(proxies, key=lambda p: (p.get("name") or "").lower())
 
 def sort_by_speed(proxies: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Сортирует прокси по убыванию скорости с бонусом за стабильность.
-
-    Сервер с длинным success_streak (из кэша) получает бонус до 30%
-    к скорости — так «однодневки», которые один раз дали 500 Mbps
-    и больше не появлялись, уступают стабильным 100-Mbps серверам.
+    """Сортирует прокси по убыванию скорости с бонусами за стабильность,
+    протокол и пинг.
+    
+    Приоритеты для РФ под ТСПУ:
+    - Reality-VLESS: ×2.0 (лучший обход)
+    - Обычный VLESS: ×1.5
+    - VMess/SS: ×0.5 (штраф — часто блокируются)
+    
+    Бонус за низкий пинг (европейские серверы ближе к РФ):
+    - <100ms: ×1.5
+    - 100-200ms: ×1.2
+    - >300ms: ×0.8 (штраф для US/Asia)
     """
     def _key(p: dict[str, Any]) -> float:
         speed = float(p.get("_speed_mbps", 0) or 0)
         streak = int(p.get("_success_streak", 0) or 0)
         stability_bonus = 1.0 + 0.03 * min(streak, 10)
-        return speed * stability_bonus
-
+        
+        # Приоритет протоколов для РФ (Reality > VLESS > VMess/SS)
+        ptype = str(p.get("type") or "").lower()
+        is_reality = bool(p.get("reality-opts") or {})
+        
+        if ptype == "vless" and is_reality:
+            protocol_bonus = 2.0  # Reality-vless — лучший для ТСПУ
+        elif ptype == "vless":
+            protocol_bonus = 1.5  # Обычный vless
+        elif ptype in ("vmess", "ss"):
+            protocol_bonus = 0.5  # Штраф для vmess/ss
+        else:
+            protocol_bonus = 1.0
+        
+        # Бонус за низкий пинг (европейские серверы)
+        ping = float(p.get("_tcp_ping_ms", 1000) or 1000)
+        if ping < 100:
+            ping_bonus = 1.5  # <100ms — отлично (Европа)
+        elif ping < 200:
+            ping_bonus = 1.2  # 100-200ms — хорошо
+        elif ping < 300:
+            ping_bonus = 1.0  # 200-300ms — нормально
+        else:
+            ping_bonus = 0.8  # >300ms — штраф (US/Asia)
+        
+        return speed * stability_bonus * protocol_bonus * ping_bonus
     return sorted(proxies, key=_key, reverse=True)
 
 _SPORTS_CODES: dict[str, str] = {
