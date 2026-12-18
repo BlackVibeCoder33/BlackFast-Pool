@@ -355,11 +355,12 @@ dedupe:
 # Типы прокси, которые НЕ попадают в подписки вообще (отсеиваются
 # после парсинга, до TCP/service/speed-тестов — экономит время прогона).
 exclude_types:
-  - "xhttp"  # не поддерживается sing-box (Xray-транспорт)
-  - "trojan"
-  - "anytls"
-  - "http"
-  - "socks5"
+  - "ss"       # 2 speed из 10 tested в пик — не окупает трафик на клиенте
+  - "vmess"    # на GHA даёт кучу мусорных серверов, в РФ под ТСПУ не живут
+  - "trojan"   # 0 speed во всех прогонах
+  - "anytls"   # sing-box может не поддержать
+  - "http"     # не прокси-протокол
+  - "socks5"   # не прокси-протокол
 
 naming:
   enabled: true
@@ -407,13 +408,13 @@ chain:
   ready_chains_enabled: true
   # Умные пары: сначала вход × лучшие выходы, потом размножение живых.
   smart_pairs: true
-  probe_exits: 6
+  probe_exits: 10
   probe_wider_entries: 60
   probe_url: "https://www.youtube.com/generate_204"
   probe_expect_status: 204
   probe_timeout_sec: 8
   exits_allow_zero_speed: true
-  service_timeout_sec: 8
+  service_timeout_sec: 15
   concurrent_pc: 6
   concurrent_github: 12
   measure_speed: true
@@ -447,6 +448,7 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 3
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -460,6 +462,7 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 3
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -474,6 +477,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 3
+    max_per_country: 15
 
   - name: "BlackFast FlashScore"
     path: "flashscore"
@@ -482,6 +486,7 @@ subscription_profiles:
     required_services:
       - flashscore
     min_speed_mbps: 3
+    max_per_country: 15
     allow_russian: true
     exclude_name_contains:
       - "deep-links.com"
@@ -495,6 +500,7 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 1
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -508,6 +514,7 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 1
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -522,6 +529,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 1
+    max_per_country: 15
 
   - name: "BlackFast FlashScore LS"
     path: "flashscore-ls"
@@ -530,6 +538,7 @@ subscription_profiles:
     required_services:
       - flashscore
     min_speed_mbps: 1
+    max_per_country: 15
     allow_russian: true
     exclude_name_contains:
       - "deep-links.com"
@@ -543,6 +552,7 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 12
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -556,6 +566,7 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 12
+    max_per_country: 15
     exclude_name_contains:
       - "deep-links.com"
       - "fastervpn"
@@ -570,6 +581,7 @@ subscription_profiles:
       - instagram
       - chatgpt
     min_speed_mbps: 12
+    max_per_country: 15
 
   - name: "BlackFast TG+FlashScore HS"
     path: "tg-flashscore-hs"
@@ -579,6 +591,7 @@ subscription_profiles:
       - telegram
       - flashscore
     min_speed_mbps: 12
+    max_per_country: 15
     karing_only: true
     exclude_name_contains:
       - "deep-links.com"
@@ -592,6 +605,7 @@ subscription_profiles:
       - telegram
       - flashscore
     min_speed_mbps: 3
+    max_per_country: 15
     karing_only: true
     exclude_name_contains:
       - "deep-links.com"
@@ -605,6 +619,7 @@ subscription_profiles:
       - telegram
       - flashscore
     min_speed_mbps: 1
+    max_per_country: 15
     karing_only: true
     exclude_name_contains:
       - "deep-links.com"
@@ -618,6 +633,7 @@ subscription_profiles:
     required_services:
       - telegram
     min_speed_mbps: 1
+    max_per_country: 15
     require_hold: false
     exclude_name_contains:
       - "deep-links.com"
@@ -631,6 +647,7 @@ subscription_profiles:
     required_services:
       - telegram
     min_speed_mbps: 1
+    max_per_country: 15
     require_hold: false
     exclude_name_contains:
       - "deep-links.com"
@@ -645,6 +662,7 @@ subscription_profiles:
       - telegram
       - youtube
     min_speed_mbps: 1
+    max_per_country: 15
     require_hold: true
     exclude_name_contains:
       - "deep-links.com"
@@ -659,6 +677,7 @@ subscription_profiles:
       - youtube
       - instagram
     min_speed_mbps: 1
+    max_per_country: 15
     require_hold: true
     exclude_name_contains:
       - "deep-links.com"
