@@ -9,7 +9,7 @@ DNS_CONFIG: dict[str, Any] = {
     "ipv6": False,
     "use-hosts": True,
     "use-system-hosts": True,
-    "respect-rules": False,
+    "respect-rules": True,
     "enhanced-mode": "fake-ip",
     "fake-ip-range": "198.18.0.1/16",
     "fake-ip-filter-mode": "blacklist",
@@ -27,39 +27,34 @@ DNS_CONFIG: dict[str, Any] = {
         "xbox.*.*.microsoft.com", "*.*.xboxlive.com",
         "*.msftncsi.com", "*.msftconnecttest.com",
         "WORKGROUP",
+        # Российские домены — без fake-ip, резолвим через direct-nameserver
+        "+.ru", "+.xn--p1ai", "+.su",
+        "+.yandex", "+.ya.ru", "+.yandex.ru", "+.yandex.net",
+        "+.vk.com", "+.vk.me", "+.vkuseraudio.net", "+.vkuserlive.net",
+        "+.mail.ru", "+.list.ru", "+.bk.ru", "+.inbox.ru", "+.internet.ru",
+        "+.ok.ru", "+.mycdn.me",
     ],
     "cache-algorithm": "arc",
+    # Bootstrap DNS — резолвит адреса самих DoH-серверов
     "default-nameserver": [
-        # Яндекс DNS — работает из РФ даже когда зарубежные DoH заблокированы.
-        # Ставим первым: резолвит адреса самих nameserver-ов.
-        "77.88.8.1", "77.88.8.2", "77.88.8.3",
-        "77.88.8.8", "77.88.8.88",
-        "8.8.8.8", "8.8.4.4", "1.1.1.1",
+        "77.88.8.8", "77.88.8.1", "77.88.8.2", "77.88.8.3", "77.88.8.88",
+        "8.8.8.8", "8.8.4.4",
     ],
+    # Основной DNS для зарубежного трафика (через прокси)
     "nameserver": [
         "https://dns.google/dns-query",
-        "https://dns.quad9.net/dns-query",
-        "https://dns.adguard-dns.com/dns-query",
-        "https://freedns.controld.com/p0",
-        "https://dns.mullvad.net/dns-query",
         "https://cloudflare-dns.com/dns-query",
-        "https://doh.opendns.com/dns-query",
-        "https://doh.libredns.gr/dns-query",
-        "https://doh.dns4all.eu/dns-query",
-        "https://wikimedia-dns.org/dns-query",
-        "https://dns.hostux.net/dns-query",
-        "https://blank.dnsforge.de/dns-query",
+        "https://dns.quad9.net/dns-query",
     ],
+    # DNS для резолва адресов прокси-серверов
     "proxy-server-nameserver": [
-        "8.8.8.8", "8.8.4.4", "9.9.9.9", "94.140.14.14",
-        "76.76.2.0", "76.76.10.0", "1.0.0.1", "1.1.1.1",
-        "208.67.220.220", "208.67.222.222", "system",
+        "77.88.8.8", "77.88.8.1", "77.88.8.2", "77.88.8.3", "77.88.8.88",
+        "8.8.8.8", "8.8.4.4", "system",
     ],
+    # DNS для DIRECT-трафика (российские сайты, банки)
     "direct-nameserver": [
-        # Для DIRECT-трафика (российские сайты) — только Яндекс DNS.
-        # Зарубежные DNS для .ru доменов могут отдавать неверные ответы.
-        "77.88.8.1", "77.88.8.2", "77.88.8.3",
-        "77.88.8.8", "77.88.8.88",
+        "77.88.8.8", "77.88.8.1", "77.88.8.2", "77.88.8.3", "77.88.8.88",
+        "https://common.dot.dns.yandex.net/dns-query",
         "system",
     ],
     "direct-nameserver-follow-policy": False,
@@ -79,7 +74,23 @@ SNIFFER_CONFIG: dict[str, Any] = {
 }
 
 
+# QUIC (UDP/443) режем только у видеосервисов: через прокси он часто
+# рвётся, а клиент молча ждёт вместо отката на TCP. Формат — логическое
+# AND с NETWORK: четвёртый позиционный параметр в Clash не поддерживается.
+# Если Karing ругается на правила — поставь QUIC_BLOCK_ENABLED = False.
+QUIC_BLOCK_ENABLED = True
+
+QUIC_BLOCK_RULES: list[str] = [
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,youtube.com)),REJECT",
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,googlevideo.com)),REJECT",
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,ytimg.com)),REJECT",
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,ggpht.com)),REJECT",
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,instagram.com)),REJECT",
+    "AND,((NETWORK,udp),(DOMAIN-SUFFIX,cdninstagram.com)),REJECT",
+]
+
 BASE_RULES: list[str] = [
+    # Локальные и служебные
     "DOMAIN-SUFFIX,localhost,DIRECT",
     "DOMAIN-SUFFIX,local,DIRECT",
     "DOMAIN-SUFFIX,lan,DIRECT",
@@ -93,11 +104,13 @@ BASE_RULES: list[str] = [
     "IP-CIDR6,::1/128,DIRECT,no-resolve",
     "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
     "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
+    # Российские домены — DIRECT
     "DOMAIN-SUFFIX,ru,DIRECT",
     "DOMAIN-SUFFIX,xn--p1ai,DIRECT",
+    "DOMAIN-SUFFIX,su,DIRECT",
     "GEOSITE,category-ru,DIRECT",
     "GEOIP,RU,DIRECT",
-]
+] + (QUIC_BLOCK_RULES if QUIC_BLOCK_ENABLED else [])
 
 
 INTERNAL_PREFIX = "_"

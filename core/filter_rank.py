@@ -291,9 +291,10 @@ def sort_by_speed(proxies: list[dict[str, Any]]) -> list[dict[str, Any]]:
     протокол и пинг.
     
     Приоритеты для РФ под ТСПУ:
+    - Trojan: ×1.8 (хорошо маскируется под обычный HTTPS)
     - Reality-VLESS: ×2.0 (лучший обход)
     - Обычный VLESS: ×1.5
-    - VMess/SS: ×0.5 (штраф — часто блокируются)
+    - VMess/SS: ×0.5 (штраф — часто блокируются в пик)
     
     Бонус за низкий пинг (европейские серверы ближе к РФ):
     - <100ms: ×1.5
@@ -305,12 +306,14 @@ def sort_by_speed(proxies: list[dict[str, Any]]) -> list[dict[str, Any]]:
         streak = int(p.get("_success_streak", 0) or 0)
         stability_bonus = 1.0 + 0.03 * min(streak, 10)
         
-        # Приоритет протоколов для РФ (Reality > VLESS > VMess/SS)
+        # Приоритет протоколов для РФ (Reality > Trojan > VLESS > VMess/SS)
         ptype = str(p.get("type") or "").lower()
         is_reality = bool(p.get("reality-opts") or {})
         
         if ptype == "vless" and is_reality:
             protocol_bonus = 2.0  # Reality-vless — лучший для ТСПУ
+        elif ptype == "trojan":
+            protocol_bonus = 1.8  # Trojan хорошо маскируется
         elif ptype == "vless":
             protocol_bonus = 1.5  # Обычный vless
         elif ptype in ("vmess", "ss"):

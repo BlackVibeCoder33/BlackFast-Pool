@@ -20,6 +20,26 @@ from core.service_check import service_check_all
 from core.speed_test import speed_test_all
 
 
+# Домены видеосервисов: уходят в отдельную группу с приоритетом
+# самых быстрых выходов (видео требует полосы).
+VIDEO_DOMAINS: list[str] = [
+    "youtube.com", "youtu.be", "googlevideo.com", "ytimg.com",
+    "ggpht.com", "youtube-nocookie.com", "youtubei.googleapis.com",
+]
+
+# Telegram: отдельная группа со сдвигом по списку выходов — другой
+# выходной IP, чтобы не складывать весь трафик в один паттерн.
+TELEGRAM_DOMAINS: list[str] = [
+    "telegram.org", "t.me", "telegram.me", "telegra.ph",
+    "tdesktop.com", "telesco.pe",
+]
+TELEGRAM_CIDR: list[str] = [
+    "91.108.4.0/22", "91.108.8.0/22", "91.108.12.0/22",
+    "91.108.16.0/22", "91.108.20.0/22", "91.108.56.0/22",
+    "149.154.160.0/20", "185.76.151.0/24",
+]
+
+
 def _speed(p: dict[str, Any]) -> float:
     return float(p.get("_speed_mbps", 0) or 0)
 
@@ -445,12 +465,19 @@ def _build_chain_yaml(
     chains: list[dict[str, Any]],
     name_prefix: str,
     group_prefix: str,
+    service_split: bool = True,
 ) -> str:
-    """Подписка только из цепей, одна плоская группа.
+    """Подписка только из цепей.
 
-    Готовые RU-релеи идут без dialer-proxy. Собранные нами цепи идут
-    с dialer-proxy на вход. Входы лежат в proxies как служебные цели,
-    но в группу не входят.
+    Одна группа на всё + (если цепей >= 2 и service_split) отдельные
+    группы для видео и Telegram. Разделение не режет резервирование:
+    обе группы содержат ВСЕ цепи, но стартуют с разных выходов —
+    видео с самого быстрого, Telegram со сдвигом на половину списка.
+    Так трафик не складывается в один выходной IP-паттерн.
+
+    Готовые RU-релеи идут без dialer-proxy. Собранные цепи — с
+    dialer-proxy на вход. Входы лежат в proxies как служебные цели
+    и в группы не входят.
     """
     entries: dict[tuple, dict[str, Any]] = {}
     for c in chains:
@@ -483,7 +510,39 @@ def _build_chain_yaml(
         proxies.append(cleaned)
         chain_names.append(name)
 
-    rules = list(BASE_RULES) + [f"MATCH,{group_prefix}"]
+    def _fallback(gname: str, members: list[str]) -> dict[str, Any]:
+        return {
+            "name": gname,
+            "type": "fallback",
+            "proxies": list(members),
+            "url": "https://www.youtube.com/generate_204",
+            "interval": 180,
+            "lazy": True,
+            "timeout": 5000,
+            "max-failed-times": 3,
+            "expected-status": 204,
+        }
+
+    groups: list[dict[str, Any]] = [_fallback(group_prefix, chain_names)]
+    rules = list(BASE_RULES)
+
+    split_on = bool(service_split) and len(chain_names) >= 2
+    if split_on:
+        video_group = f"{group_prefix} Video"
+        tg_group = f"{group_prefix} TG"
+        shift = max(1, len(chain_names) // 2)
+        tg_order = chain_names[shift:] + chain_names[:shift]
+        groups.append(_fallback(video_group, chain_names))
+        groups.append(_fallback(tg_group, tg_order))
+        for d in VIDEO_DOMAINS:
+            rules.append(f"DOMAIN-SUFFIX,{d},{video_group}")
+        for d in TELEGRAM_DOMAINS:
+            rules.append(f"DOMAIN-SUFFIX,{d},{tg_group}")
+        for cidr in TELEGRAM_CIDR:
+            rules.append(f"IP-CIDR,{cidr},{tg_group},no-resolve")
+
+    rules.append(f"MATCH,{group_prefix}")
+
     conf: dict[str, Any] = {
         "mode": "rule",
         "unified-delay": True,
@@ -495,21 +554,14 @@ def _build_chain_yaml(
         "dns": DNS_CONFIG,
         "sniffer": SNIFFER_CONFIG,
         "proxies": proxies,
-        "proxy-groups": [
-            {
-                "name": group_prefix,
-                "type": "fallback",
-                "proxies": list(chain_names),
-                "url": "https://www.youtube.com/generate_204",
-                "interval": 180,
-                "lazy": True,
-                "timeout": 5000,
-                "max-failed-times": 3,
-                "expected-status": 204,
-            },
-        ],
+        "proxy-groups": groups,
         "rules": rules,
     }
+    logger.info(
+        f"[chain] '{group_prefix}': групп={len(groups)}, "
+        f"правил={len(rules)}, разделение по сервисам="
+        f"{'да' if split_on else 'нет'}"
+    )
     return yaml.dump(
         conf,
         allow_unicode=True,
@@ -710,7 +762,8 @@ async def run_chain_stage(
             logger.warning(f"[profiles] '{path}' пуст — пропуск")
             continue
         result.yaml_subscriptions[path] = _build_chain_yaml(
-            sel, name_prefix=brand_prefix, group_prefix=gprefix
+            sel, name_prefix=brand_prefix, group_prefix=gprefix,
+            service_split=bool(cfg.get("service_split", True)),
         )
         result.counts[path] = len(sel)
         logger.info(
